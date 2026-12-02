@@ -222,8 +222,20 @@ export default function Dashboard() {
             <Button title="Simulate" size="sm" variant="secondary" onPress={() => router.push('/simulator')} />
           </Row>
         </Card>
+
+        <Card>
+          <Row gap={space.md}>
+            <Stack gap={2} style={{ flex: 1 }}>
+              <Text variant="bodyStrong">Reports and export</Text>
+              <Text variant="caption" color="textMuted">
+                Monthly outflow, interest paid and saved, PDF and CSV.
+              </Text>
+            </Stack>
+            <Button title="Open" size="sm" variant="secondary" onPress={() => router.push('/reports')} />
+          </Row>
+        </Card>
       </ScrollPage>
-      <Fab onPress={() => router.push('/add')} label="Add loan or payment" />
+      <Fab onPress={() => router.push('/add')} label="Add loan, payment or prepayment" />
     </View>
   );
 }

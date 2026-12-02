@@ -1,10 +1,12 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { planReminders } from '../lib/reminderPlan';
+import { configureNotifications, onReminderTapped, syncReminders } from '../platform/notifications';
 import { useAppStore } from '../stores/appStore';
 import { Button, Text, ThemeContext, themes } from '../ui';
 
@@ -25,6 +27,27 @@ export default function RootLayout() {
   useEffect(() => {
     void init();
   }, [init]);
+
+  // Keep scheduled reminders in step with the data: any payment, edit or setting change re-plans them.
+  const loans = useAppStore((s) => s.loans);
+  const reminders = useAppStore((s) => s.settings.reminders);
+  const asOf = useAppStore((s) => s.asOf);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    configureNotifications();
+    const plan = planReminders(
+      loans.map((l) => ({ id: l.loan.id, name: l.loan.name, status: l.loan.status, schedule: l.snapshot.schedule })),
+      reminders,
+      new Date(),
+      asOf,
+    );
+    syncReminders(plan).catch(() => undefined);
+  }, [status, loans, reminders, asOf]);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    return onReminderTapped((url) => router.push(url as never));
+  }, [status]);
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(c.background);
@@ -76,6 +99,11 @@ export default function RootLayout() {
         <Stack.Screen name="payment/new" options={{ presentation: 'modal', title: 'Record EMI payment' }} />
         <Stack.Screen name="payment/[id]" options={{ title: 'Payment' }} />
         <Stack.Screen name="simulator" options={{ title: 'Prepayment simulator' }} />
+        <Stack.Screen name="prepayment/new" options={{ presentation: 'modal', title: 'Record prepayment' }} />
+        <Stack.Screen name="prepayment/[id]" options={{ title: 'Prepayment' }} />
+        <Stack.Screen name="loan/[id]/close" options={{ presentation: 'modal', title: 'Close loan' }} />
+        <Stack.Screen name="loan/[id]/correct" options={{ presentation: 'modal', title: 'Correct loan' }} />
+        <Stack.Screen name="reports" options={{ title: 'Reports' }} />
       </Stack>
     );
   }

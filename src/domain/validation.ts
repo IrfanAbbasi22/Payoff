@@ -77,6 +77,65 @@ export const paymentInputSchema = z.object({
 
 export type PaymentInput = z.input<typeof paymentInputSchema>;
 
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((s) => (s ? s : null));
+
+export const prepaymentInputSchema = z.object({
+  loanId: z.string().min(1),
+  effectiveDate: isoDate,
+  amount: paise.positive('Amount must be more than zero').max(MAX_PAISE),
+  fee: paise.max(MAX_PAISE),
+  strategy: z.enum(['reduce_emi', 'reduce_tenure']),
+  mode: z.enum(['upi', 'bank_transfer', 'cash', 'other']),
+  reference: optionalText(80),
+  notes: optionalText(500),
+});
+
+export type PrepaymentInput = z.input<typeof prepaymentInputSchema>;
+
+export const balanceCorrectionInputSchema = z.object({
+  loanId: z.string().min(1),
+  asOfDate: isoDate,
+  lenderBalance: paise.max(MAX_PAISE),
+  thenKeep: z.enum(['emi', 'end_date']),
+  source: z.enum(['statement', 'app_screenshot', 'foreclosure_letter', 'other']),
+  reason: optionalText(300),
+});
+
+export type BalanceCorrectionInput = z.input<typeof balanceCorrectionInputSchema>;
+
+export const termsChangeInputSchema = z
+  .object({
+    loanId: z.string().min(1),
+    effectiveDate: isoDate,
+    newRate: z.number().int().min(0).max(10000, 'Rate must be 100% or less').nullable(),
+    newEmi: paise.positive('EMI must be more than zero').max(MAX_PAISE).nullable(),
+    reason: optionalText(300),
+  })
+  .refine((v) => v.newRate !== null || v.newEmi !== null, { message: 'Change the rate, the EMI, or both', path: ['newRate'] });
+
+export type TermsChangeInput = z.input<typeof termsChangeInputSchema>;
+
+export const closureInputSchema = z.object({
+  loanId: z.string().min(1),
+  closedOn: isoDate,
+  kind: z.enum(['natural', 'foreclosure', 'settlement', 'manual']),
+  /** Principal paid to close the loan (foreclosure/settlement). Recorded as a final prepayment. */
+  finalPayment: paise.max(MAX_PAISE),
+  /** Foreclosure charges, GST and interest for the part month. */
+  fee: paise.max(MAX_PAISE),
+  mode: z.enum(['upi', 'bank_transfer', 'cash', 'other']),
+  reference: optionalText(80),
+  notes: optionalText(500),
+});
+
+export type ClosureInput = z.input<typeof closureInputSchema>;
+
 // ---------------------------------------------------------------------------
 // Form schemas: what the screens hold (strings), validated and converted.
 // ---------------------------------------------------------------------------
@@ -161,6 +220,32 @@ export function paymentFormToInput(f: PaymentFormValues): PaymentInput {
     paidOn: f.paidOn,
     amount: toPaise(f.amount),
     charges: f.charges === '' ? 0 : toPaise(f.charges),
+    mode: f.mode,
+    reference: f.reference,
+    notes: f.notes,
+  };
+}
+
+export const prepaymentFormSchema = z.object({
+  loanId: z.string().min(1, 'Choose a loan'),
+  effectiveDate: isoDate,
+  amount: rupeeField('the amount'),
+  fee: rupeeField('charges', { allowZero: true }).or(z.literal('')),
+  strategy: z.enum(['reduce_emi', 'reduce_tenure']),
+  mode: z.enum(['upi', 'bank_transfer', 'cash', 'other']),
+  reference: z.string().max(80),
+  notes: z.string().max(500),
+});
+
+export type PrepaymentFormValues = z.infer<typeof prepaymentFormSchema>;
+
+export function prepaymentFormToInput(f: PrepaymentFormValues): PrepaymentInput {
+  return {
+    loanId: f.loanId,
+    effectiveDate: f.effectiveDate,
+    amount: toPaise(f.amount),
+    fee: f.fee === '' ? 0 : toPaise(f.fee),
+    strategy: f.strategy,
     mode: f.mode,
     reference: f.reference,
     notes: f.notes,

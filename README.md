@@ -9,10 +9,10 @@ It tracks every active loan, the monthly EMIs, partial payments, prepayments (re
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Calculation engine + tests | Done |
-| 2 | Foundation: SQLite, services, stores, design system | In review |
-| 3 | Loans, dashboard, calendar, EMI payments, details, history | In review (same PR as phase 2) |
-| 4 | Prepayment flow, simulator, balance corrections, closure | |
-| 5 | Reminders, reports, CSV/PDF export, backup and restore | |
+| 2 | Foundation: SQLite, services, stores, design system | Done |
+| 3 | Loans, dashboard, calendar, EMI payments, details, history | Done |
+| 4 | Prepayment flow, simulator, balance corrections, rate changes, closure | In review |
+| 5 | Reminders, reports, CSV/PDF export, backup and restore | In review (same PR as phase 4) |
 | 6 | Device testing, accessibility, EAS build | |
 
 ## Calculation engine
@@ -49,6 +49,8 @@ src/
 1. Install **Expo Go** from the App Store / Play Store.
 2. `npm install` then `npm start`.
 3. Scan the QR code (Camera app on iPhone, Expo Go on Android).
+
+EMI reminders are local notifications, so they work in Expo Go without any server. Turn them on under Settings → EMI reminders.
 
 Data lives in `payoff.db` on the device. Nothing is sent anywhere.
 
