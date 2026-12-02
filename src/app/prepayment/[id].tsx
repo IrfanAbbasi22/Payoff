@@ -1,12 +1,13 @@
 import { router, Stack as RouterStack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { PREPAY_MODES, PrepaymentForm } from '../../features/PrepaymentForm';
 import { formatDate, formatINR, formatMonths } from '../../lib/format';
 import { deletePrepayment, updatePrepayment } from '../../services';
 import { mutate, useAppStore } from '../../stores/appStore';
 import { Button, Card, Divider, EmptyState, KeyValue, Screen, Text, space } from '../../ui';
+import { Alert } from '../../platform/alert';
 
 export default function PrepaymentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

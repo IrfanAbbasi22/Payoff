@@ -2,12 +2,13 @@ import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-rout
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
-import { ActivityIndicator, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { planReminders } from '../lib/reminderPlan';
 import { configureNotifications, onReminderTapped, syncReminders } from '../platform/notifications';
 import { useAppStore } from '../stores/appStore';
+import { initSyncStatus, useSyncStore } from '../stores/syncStore';
 import { Button, Text, ThemeContext, themes } from '../ui';
 
 /** Deep links straight into a modal (e.g. a reminder opening "Record payment") keep the tabs underneath. */
@@ -47,6 +48,25 @@ export default function RootLayout() {
   useEffect(() => {
     if (status !== 'ready') return;
     return onReminderTapped((url) => router.push(url as never));
+  }, [status]);
+
+  // Sync with Google Drive when the app opens and whenever it comes back to the foreground.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    initSyncStatus();
+    const run = () => void useSyncStore.getState().sync(false);
+    run();
+    if (Platform.OS === 'web') {
+      const onVisible = () => {
+        if (document.visibilityState === 'visible') run();
+      };
+      document.addEventListener('visibilitychange', onVisible);
+      return () => document.removeEventListener('visibilitychange', onVisible);
+    }
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') run();
+    });
+    return () => sub.remove();
   }, [status]);
 
   useEffect(() => {

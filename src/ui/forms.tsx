@@ -7,6 +7,7 @@ import { isValidISODate, parts } from '../engine/dates';
 import { formatDate } from '../lib/format';
 import { Button, Row, Text } from './primitives';
 import { radius, space, type, useColors } from './theme';
+import { WebDateInput } from './WebDateInput';
 
 export function FieldShell({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
@@ -118,6 +119,13 @@ export function DateField({ label, value, onChange, error, hint, minimumDate, ma
       setIosOpen(true);
     }
   };
+  if (Platform.OS === 'web') {
+    return (
+      <FieldShell label={label} error={error} hint={hint}>
+        <WebDateInput label={label} value={value} onChange={onChange} minimumDate={minimumDate} maximumDate={maximumDate} error={error} />
+      </FieldShell>
+    );
+  }
   return (
     <FieldShell label={label} error={error} hint={hint}>
       <Pressable

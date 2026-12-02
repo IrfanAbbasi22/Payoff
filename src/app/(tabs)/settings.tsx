@@ -1,15 +1,17 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Alert, Switch } from 'react-native';
+import { Switch } from 'react-native';
 
 import type { DateFormatPreference, ReminderSettings, ThemePreference } from '../../db/repositories/settings';
 import { useExport } from '../../features/useExport';
 import { formatDate } from '../../lib/format';
 import { fileStamp, pickTextFile, shareTextFile } from '../../platform/files';
-import { requestNotificationPermission } from '../../platform/notifications';
+import { remindersSupported, requestNotificationPermission } from '../../platform/notifications';
+import { scheduleSync, useSyncStore } from '../../stores/syncStore';
 import { createBackup, parseBackup, restoreBackup, summarizeBackup } from '../../services';
 import { useAppStore, useServiceContext } from '../../stores/appStore';
 import { Button, Card, ChipSelect, Divider, KeyValue, ListRow, Row, ScrollPage, SectionHeader, Stack, Text, space, useColors } from '../../ui';
+import { Alert } from '../../platform/alert';
 
 const HOURS = [7, 9, 12, 18, 21];
 
@@ -38,6 +40,86 @@ function ToggleRow({ label, hint, value, onChange, disabled }: { label: string; 
         accessibilityLabel={label}
       />
     </Row>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return formatDate(iso.slice(0, 10));
+}
+
+function SyncCard() {
+  const sync = useAppStore((s) => s.settings.sync);
+  const { status, message, connect, disconnect } = useSyncStore();
+  const runSync = useSyncStore((s) => s.sync);
+  const busy = status === 'syncing';
+
+  if (status === 'unavailable') {
+    return (
+      <Card>
+        <Text variant="label" color="textMuted">
+          Sync isn't available in this version of the app (Expo Go, or a build without Google sign-in). Backups below still work for moving data between devices.
+        </Text>
+      </Card>
+    );
+  }
+  if (!sync.enabled) {
+    return (
+      <Card>
+        <Stack gap={space.sm}>
+          <Text variant="label" color="textMuted">
+            Keep your phone and computer in step through your own Google Drive. Payoff stores one private file in a hidden app folder and cannot see your other files.
+          </Text>
+          <Text variant="caption" color="textFaint">
+            Data already on this device is combined with what's in Drive; nothing is overwritten.
+          </Text>
+          {message ? <Text variant="caption" color="danger">{message}</Text> : null}
+          <Button title="Connect Google Drive" loading={busy} onPress={() => void connect()} />
+        </Stack>
+      </Card>
+    );
+  }
+  const statusText =
+    status === 'syncing'
+      ? 'Syncing…'
+      : status === 'needs_sign_in'
+        ? 'Sign in again to keep syncing'
+        : status === 'error'
+          ? 'Last sync failed'
+          : sync.lastSyncedAt
+            ? `Synced ${timeAgo(sync.lastSyncedAt)}`
+            : 'Not synced yet';
+  return (
+    <Card>
+      <KeyValue label="Google account" value={sync.account ?? 'Connected'} />
+      <KeyValue label="Status" value={statusText} valueColor={status === 'error' || status === 'needs_sign_in' ? 'warning' : 'text'} />
+      {message ? (
+        <Text variant="caption" color="textMuted" style={{ marginTop: space.xs }}>
+          {message}
+        </Text>
+      ) : null}
+      <Text variant="caption" color="textFaint" style={{ marginVertical: space.sm }}>
+        Syncs when the app opens and a few seconds after each change.
+      </Text>
+      <Row gap={space.sm}>
+        <Button title="Sync now" style={{ flex: 1 }} loading={busy} onPress={() => void runSync(true)} />
+        <Button
+          title="Disconnect"
+          variant="secondary"
+          style={{ flex: 1 }}
+          onPress={() =>
+            Alert.alert('Disconnect Google Drive?', 'Your data stays on this device and in Drive. This device just stops syncing.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Disconnect', onPress: () => void disconnect() },
+            ])
+          }
+        />
+      </Row>
+    </Card>
   );
 }
 
@@ -89,6 +171,7 @@ export default function SettingsScreen() {
             onPress: () =>
               void restoreBackup(ctx, parsed)
                 .then(() => reload())
+                .then(() => scheduleSync(0))
                 .then(() => Alert.alert('Restored', 'Your data has been restored.'))
                 .catch((e: unknown) => Alert.alert('Restore failed', `${e instanceof Error ? e.message : String(e)}\n\nNothing was changed.`)),
           },
@@ -98,7 +181,17 @@ export default function SettingsScreen() {
 
   return (
     <ScrollPage>
+      <SectionHeader title="Sync" />
+      <SyncCard />
+
       <SectionHeader title="EMI reminders" />
+      {!remindersSupported ? (
+        <Card>
+          <Text variant="label" color="textMuted">
+            Reminders come from the phone app. Turn them on there under Settings.
+          </Text>
+        </Card>
+      ) : (
       <Card>
         <ToggleRow label="Remind me about EMIs" hint="Local notifications; nothing leaves your phone" value={r.enabled} onChange={(v) => void toggleReminders(v)} />
         <Divider />
@@ -117,6 +210,7 @@ export default function SettingsScreen() {
           Reminders stop once you record the EMI as paid. Payoff never marks an EMI paid on its own.
         </Text>
       </Card>
+      )}
 
       <SectionHeader title="Appearance" />
       <Card>

@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Alert } from 'react-native';
 
 import type { ISODate, PrepaymentImpact } from '../domain/types';
 import { isValidISODate } from '../engine/dates';
@@ -12,6 +11,7 @@ import { parseAmount } from '../lib/parse';
 import { maxPrepayment, previewPrepayment, ServiceError, type LoanState, type RecordPrepaymentOptions } from '../services';
 import { Button, Callout, Card, ChipSelect, DateField, MoneyField, SectionHeader, Segmented, Stack, Text, TextField, space } from '../ui';
 import { ImpactTable } from './ImpactTable';
+import { Alert } from '../platform/alert';
 
 export const PREPAY_MODES = [
   { value: 'upi', label: 'UPI' },

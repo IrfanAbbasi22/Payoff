@@ -1,4 +1,5 @@
 import type { Loan, LoanId } from '../../domain/types';
+import { recordTombstone } from '../migrations';
 import type { SqlDb } from '../sql';
 
 interface LoanRow {
@@ -135,7 +136,9 @@ export const loansRepo = {
     );
   },
 
-  async remove(db: SqlDb, id: string): Promise<void> {
+  /** Deletes the loan and (by cascade) everything recorded against it. */
+  async remove(db: SqlDb, id: string, timestamp: string): Promise<void> {
     await db.run('DELETE FROM loans WHERE id = ?', [id]);
+    await recordTombstone(db, 'loans', id, timestamp);
   },
 };

@@ -7,6 +7,7 @@ import type {
   PrepaymentEffect,
   TermsChange,
 } from '../../domain/types';
+import { recordTombstone } from '../migrations';
 import type { SqlDb } from '../sql';
 
 // --- EMI payments ------------------------------------------------------------
@@ -116,7 +117,7 @@ export const paymentsRepo = {
   },
 
   async softDelete(db: SqlDb, id: string, timestamp: string): Promise<void> {
-    await db.run('UPDATE emi_payments SET deleted_at = ? WHERE id = ?', [timestamp, id]);
+    await db.run('UPDATE emi_payments SET deleted_at = ?, updated_at = ? WHERE id = ?', [timestamp, timestamp, id]);
   },
 };
 
@@ -189,7 +190,7 @@ export const prepaymentsRepo = {
   },
 
   async softDelete(db: SqlDb, id: string, timestamp: string): Promise<void> {
-    await db.run('UPDATE prepayments SET deleted_at = ? WHERE id = ?', [timestamp, id]);
+    await db.run('UPDATE prepayments SET deleted_at = ?, updated_at = ? WHERE id = ?', [timestamp, timestamp, id]);
   },
 
   /** Store the engine's latest view of each prepayment's impact, for history screens. */
@@ -246,15 +247,16 @@ export const adjustmentsRepo = {
 
   async insert(db: SqlDb, a: BalanceAdjustment, calculated: number, timestamp: string): Promise<void> {
     await db.run(
-      `INSERT INTO balance_adjustments (id, loan_id, as_of_date, calculated_paise, lender_paise, then_keep, source, reason, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [a.id, a.loanId, a.asOfDate, calculated, a.lenderBalance, a.thenKeep, a.source, a.reason, timestamp],
+      `INSERT INTO balance_adjustments (id, loan_id, as_of_date, calculated_paise, lender_paise, then_keep, source, reason, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [a.id, a.loanId, a.asOfDate, calculated, a.lenderBalance, a.thenKeep, a.source, a.reason, timestamp, timestamp],
     );
   },
 
   /** Corrections are removed outright; the activity log keeps what they were. */
-  async remove(db: SqlDb, id: string): Promise<void> {
+  async remove(db: SqlDb, id: string, timestamp: string): Promise<void> {
     await db.run('DELETE FROM balance_adjustments WHERE id = ?', [id]);
+    await recordTombstone(db, 'balance_adjustments', id, timestamp);
   },
 
   async listForLoan(db: SqlDb, loanId: string): Promise<BalanceAdjustment[]> {
@@ -269,14 +271,15 @@ export const adjustmentsRepo = {
 export const termsChangesRepo = {
   async insert(db: SqlDb, t: TermsChange, timestamp: string): Promise<void> {
     await db.run(
-      `INSERT INTO terms_changes (id, loan_id, effective_date, new_rate_bp, new_emi_paise, reason, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [t.id, t.loanId, t.effectiveDate, t.newRate, t.newEmi, t.reason, timestamp],
+      `INSERT INTO terms_changes (id, loan_id, effective_date, new_rate_bp, new_emi_paise, reason, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [t.id, t.loanId, t.effectiveDate, t.newRate, t.newEmi, t.reason, timestamp, timestamp],
     );
   },
 
-  async remove(db: SqlDb, id: string): Promise<void> {
+  async remove(db: SqlDb, id: string, timestamp: string): Promise<void> {
     await db.run('DELETE FROM terms_changes WHERE id = ?', [id]);
+    await recordTombstone(db, 'terms_changes', id, timestamp);
   },
 
   async listForLoan(db: SqlDb, loanId: string): Promise<TermsChange[]> {

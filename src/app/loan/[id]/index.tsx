@@ -1,6 +1,6 @@
 import { router, Stack as RouterStack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { Activity } from '../../../db/repositories/activities';
 import { InstallmentItem } from '../../../features/InstallmentItem';
@@ -34,6 +34,7 @@ import {
   useColors,
   type IconName,
 } from '../../../ui';
+import { Alert } from '../../../platform/alert';
 
 const ACTIVITY_ICON: Partial<Record<Activity['kind'], IconName>> = {
   loan_created: 'flag-outline',
