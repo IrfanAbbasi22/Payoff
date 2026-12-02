@@ -66,6 +66,21 @@ export function Screen({ children, scroll = true, edges = ['bottom'], contentSty
   );
 }
 
+/** Scrollable page body for tab screens (the tab bar and header handle safe areas). */
+export function ScrollPage({ children, contentStyle }: { children: ReactNode; contentStyle?: StyleProp<ViewStyle> }) {
+  const colors = useColors();
+  return (
+    <ScrollView
+      style={[styles.flex, { backgroundColor: colors.background }]}
+      contentContainerStyle={[styles.screenContent, contentStyle]}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 export function Card({ children, style, padded = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const colors = useColors();
   return (
