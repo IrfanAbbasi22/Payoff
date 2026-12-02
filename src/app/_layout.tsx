@@ -8,6 +8,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppStore } from '../stores/appStore';
 import { Button, Text, ThemeContext, themes } from '../ui';
 
+/** Deep links straight into a modal (e.g. a reminder opening "Record payment") keep the tabs underneath. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   const system = useColorScheme();
   const preference = useAppStore((s) => s.settings.theme);

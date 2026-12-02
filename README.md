@@ -8,9 +8,9 @@ It tracks every active loan, the monthly EMIs, partial payments, prepayments (re
 
 | Phase | What | State |
 | --- | --- | --- |
-| 1 | Calculation engine + tests | In review |
-| 2 | Foundation: SQLite, services, stores, design system | Next |
-| 3 | Loans, dashboard, calendar, EMI payments, details, history | |
+| 1 | Calculation engine + tests | Done |
+| 2 | Foundation: SQLite, services, stores, design system | In review |
+| 3 | Loans, dashboard, calendar, EMI payments, details, history | In review (same PR as phase 2) |
 | 4 | Prepayment flow, simulator, balance corrections, closure | |
 | 5 | Reminders, reports, CSV/PDF export, backup and restore | |
 | 6 | Device testing, accessibility, EAS build | |
@@ -30,11 +30,35 @@ It tracks every active loan, the monthly EMIs, partial payments, prepayments (re
 - **Status** is never inferred as paid from a due date. Paid needs recorded payments covering the EMI; partial payments cover interest first.
 - **Dates** are calendar dates (`YYYY-MM-DD`). EMI day 29–31 clamps to month end; broken-period interest uses actual/365 or 366 per day.
 
+## Project layout
+
+```
+src/
+  app/        Expo Router screens only (tabs: Dashboard, Loans, Calendar, Payments, Settings)
+  engine/     pure TypeScript calculations, no React or SQLite
+  domain/     shared types and Zod validation
+  db/         SQLite migrations, repositories, expo-sqlite adapter (+ node:sqlite adapter for tests)
+  services/   every write: validate → one transaction → replay → persist → activity log
+  stores/     Zustand cache of derived loan state; screens never write directly
+  features/   screen-level components (loan form, payment form, loan card, EMI row)
+  ui/         design tokens, light/dark theme, component kit
+```
+
+## Running it on your phone
+
+1. Install **Expo Go** from the App Store / Play Store.
+2. `npm install` then `npm start`.
+3. Scan the QR code (Camera app on iPhone, Expo Go on Android).
+
+Data lives in `payoff.db` on the device. Nothing is sent anywhere.
+
 ## Scripts
 
 ```bash
 npm install
-npm test            # engine unit tests
+npm test            # engine, service (in-memory SQLite) and screen tests
 npm run typecheck   # tsc --noEmit (strict)
+npm run check:deps  # native module versions match Expo SDK 58
+npm run check       # all of the above
 npm start           # Expo dev server
 ```
