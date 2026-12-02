@@ -53,7 +53,7 @@ src/
 
 ## Desktop (browser) and sync
 
-The same app runs in a desktop browser (`npm run web` locally; deployed to GitHub Pages by `.github/workflows/pages.yml`). Phone and browser stay in step through a private file in your own Google Drive. One-time setup: [docs/sync-setup.md](docs/sync-setup.md).
+The same app runs in a desktop browser (`npm run web` locally; deployed to GitHub Pages by `.github/workflows/pages.yml`). Phone and browser stay in step through a private file in your own Google Drive. Step-by-step (run locally, go live, iPhone home screen): [docs/setup-guide.md](docs/setup-guide.md). Installed phone builds with sync: [docs/sync-setup.md](docs/sync-setup.md).
 
 EMI reminders are local notifications, so they work in Expo Go without any server. Turn them on under Settings → EMI reminders.
 

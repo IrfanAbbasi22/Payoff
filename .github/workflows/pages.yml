@@ -32,6 +32,10 @@ jobs:
           PAYOFF_BASE_URL: /${{ github.event.repository.name }}
           # Settings → Secrets and variables → Actions → Variables. Not secret: it ships in the page.
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      - name: Point install links at the repo path
+        run: sed -i "s#href=\"/manifest.webmanifest\"#href=\"$BASE/manifest.webmanifest\"#; s#href=\"/apple-touch-icon.png\"#href=\"$BASE/apple-touch-icon.png\"#" dist/index.html
+        env:
+          BASE: /${{ github.event.repository.name }}
       - name: Single-page app fallback
         run: cp dist/index.html dist/404.html && touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
