@@ -2,11 +2,13 @@
  * Smoke test: renders every route against a real (in-memory) SQLite database
  * seeded through the services, and records a payment through the UI.
  */
+import { format, startOfMonth, subMonths } from 'date-fns';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import type { SqlDb } from '../db/sql';
 import { openTestDatabase } from '../db/testing/nodeDb';
-import { createLoan, getLoanState, recordPayment, type ServiceContext } from '../services';
+import { createLoan, recordPayment, recordPrepayment, type ServiceContext } from '../services';
+import { shareCsv, shareTextFile } from '../platform/files';
 import { useAppStore } from '../stores/appStore';
 
 let mockDb: SqlDb & { close(): void };
@@ -14,6 +16,19 @@ let n = 0;
 
 jest.mock('../db/expoDb', () => ({ getDatabase: () => Promise.resolve(mockDb) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `ui-${Date.now()}-${Math.random()}` }));
+jest.mock('../platform/notifications', () => ({
+  configureNotifications: jest.fn(),
+  syncReminders: jest.fn(() => Promise.resolve()),
+  onReminderTapped: jest.fn(() => () => undefined),
+  requestNotificationPermission: jest.fn(() => Promise.resolve(true)),
+}));
+jest.mock('../platform/files', () => ({
+  shareCsv: jest.fn(() => Promise.resolve()),
+  sharePdf: jest.fn(() => Promise.resolve()),
+  shareTextFile: jest.fn(() => Promise.resolve()),
+  pickTextFile: jest.fn(() => Promise.resolve(null)),
+  fileStamp: () => 'stamp',
+}));
 jest.mock('expo-system-ui', () => ({ setBackgroundColorAsync: () => Promise.resolve() }));
 jest.mock('@react-native-community/datetimepicker', () => {
   const Picker = () => null;
@@ -23,6 +38,8 @@ jest.mock('@react-native-community/datetimepicker', () => {
 let fibe = '';
 let navi = '';
 let paymentId = '';
+let prepaymentId = '';
+let hdfc = '';
 
 beforeAll(async () => {
   mockDb = await openTestDatabase();
@@ -73,14 +90,55 @@ beforeAll(async () => {
     reference: 'UTR001',
     notes: null,
   });
+  prepaymentId = await recordPrepayment(ctx, {
+    loanId: fibe,
+    effectiveDate: '2025-08-10',
+    amount: 2500000,
+    fee: 0,
+    strategy: 'reduce_tenure',
+    mode: 'upi',
+    reference: 'PRE1',
+    notes: null,
+  });
+  hdfc = await createLoan(ctx, {
+    name: 'HDFC',
+    lender: 'HDFC Bank',
+    category: 'consumer',
+    originalAmount: 5000000,
+    principal: 5000000,
+    annualRate: 1400,
+    interestType: 'reducing',
+    tenureMonths: 12,
+    emi: 448900,
+    emiDay: 1,
+    // Started two months ago so it is mid-way through, whenever the test runs.
+    startDate: format(subMonths(startOfMonth(new Date()), 2), 'yyyy-MM-dd'),
+    firstEmiDate: format(subMonths(startOfMonth(new Date()), 1), 'yyyy-MM-dd'),
+    emiRounding: 'rupee',
+    prepayAccrual: 'daily',
+    brokenPeriod: 'none',
+    notes: null,
+  });
 });
 
 afterAll(() => mockDb.close());
 
+function loanState(id: string) {
+  const s = useAppStore.getState().loans.find((l) => l.loan.id === id);
+  if (!s) throw new Error('loan not loaded');
+  return s;
+}
+
+/** Wait for the modal to close after saving so its navigation doesn't leak into the next test. */
+async function settle(textOnModal: string) {
+  await waitFor(() => expect(screen.queryByText(textOnModal)).toBeNull());
+}
+
 async function open(url: string) {
   useAppStore.setState({ status: 'idle' });
+  await useAppStore.getState().init();
+  expect(useAppStore.getState().status).toBe('ready');
   await renderRouter('./src/app', { initialUrl: url });
-  await waitFor(() => expect(useAppStore.getState().status).toBe('ready'));
 }
 
 describe('screens render with real data', () => {
@@ -93,7 +151,7 @@ describe('screens render with real data', () => {
 
   it('loans list', async () => {
     await open('/loans');
-    expect(await screen.findByText('Active (2)')).toBeTruthy();
+    expect(await screen.findByText('Active (3)')).toBeTruthy();
     expect(screen.getByText('Navi')).toBeTruthy();
   });
 
@@ -120,7 +178,7 @@ describe('screens render with real data', () => {
 
   it('schedule', async () => {
     await open(`/loan/${fibe}/schedule`);
-    expect(await screen.findByText('All (30)')).toBeTruthy();
+    expect(await screen.findByText(/^All \(2\d\)$/)).toBeTruthy(); // shorter after the seeded prepayment
   });
 
   it('add loan form', async () => {
@@ -152,12 +210,91 @@ describe('screens render with real data', () => {
 
   it('records an EMI payment through the form', async () => {
     await open(`/payment/new?loanId=${navi}`);
-    fireEvent.press(await screen.findByText('Save payment'));
-    await waitFor(async () => {
-      const ctx = useAppStore.getState().ctx!;
-      const s = await getLoanState(ctx, navi);
+    await fireEvent.press(await screen.findByText('Save payment'));
+    await waitFor(() => {
+      const s = loanState(navi);
       expect(s.facts.payments).toHaveLength(1);
       expect(s.snapshot.schedule[0]!.status).toBe('paid');
     });
+    await settle('Save payment');
+  });
+});
+
+describe('prepayments, corrections, closure, reports, backup', () => {
+  it('payments history includes prepayments', async () => {
+    await open('/payments');
+
+    expect(await screen.findByText('Fibe · Prepayment')).toBeTruthy();
+  });
+
+  it('loan details list prepayments and management actions', async () => {
+    await open(`/loan/${fibe}`);
+    expect(await screen.findByText(/^saves ₹/)).toBeTruthy();
+    expect(screen.getByText('Close loan')).toBeTruthy();
+    expect(screen.getByText('Lender shows a different balance')).toBeTruthy();
+  });
+
+  it('prepayment detail shows its impact', async () => {
+    await open(`/prepayment/${prepaymentId}`);
+    expect(await screen.findByText('PRE1')).toBeTruthy();
+    expect(screen.getByText('Interest saved (est.)')).toBeTruthy();
+  });
+
+  it('records a prepayment with a live comparison', async () => {
+    await open(`/prepayment/new?loanId=${navi}`);
+    await fireEvent.changeText(await screen.findByLabelText('Prepayment amount'), '10000');
+    expect(await screen.findByText('Estimated interest saved')).toBeTruthy();
+    expect(screen.getByText('Compare')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save prepayment'));
+    await waitFor(() => {
+      const s = loanState(navi);
+      expect(s.facts.prepayments).toHaveLength(1);
+      expect(s.facts.prepayments[0]!.amount).toBe(1000000);
+    });
+    await settle('Save prepayment');
+  });
+
+  it('records a lender balance correction', async () => {
+    await open(`/loan/${hdfc}/correct`);
+    await fireEvent.changeText(await screen.findByLabelText('Outstanding principal per lender'), '30000');
+    expect(await screen.findByText('Payoff calculated')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save correction'));
+    await waitFor(() => {
+      const s = loanState(hdfc);
+      expect(s.facts.adjustments).toHaveLength(1);
+      expect(s.snapshot.lastLenderCheckpoint?.balance).toBe(3000000);
+    });
+    await settle('Save correction');
+  });
+
+  it('forecloses a loan', async () => {
+    await open(`/loan/${hdfc}/close`);
+    await fireEvent.press(await screen.findByText('Foreclosed (paid off early)'));
+    expect(await screen.findByText('Principal paid to close')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Close loan'));
+    await waitFor(() => {
+      const s = loanState(hdfc);
+      expect(s.loan.status).toBe('closed');
+      expect(s.snapshot.outstanding).toBe(0);
+    });
+    await settle('Principal paid to close');
+  });
+
+  it('reports screen exports CSV', async () => {
+    await open('/reports');
+    expect(await screen.findByText('Money paid, last 12 months')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Payment history (CSV)'));
+    await waitFor(() => expect(shareCsv).toHaveBeenCalledWith('payoff-payments-stamp.csv', expect.stringContaining('Prepayment (reduce tenure)')));
+  });
+
+  it('settings backs up all data', async () => {
+    await open('/settings');
+    expect(await screen.findByText('Remind me about EMIs')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Back up now'));
+    await waitFor(() => expect(shareTextFile).toHaveBeenCalled());
+    const [name, json] = (shareTextFile as jest.Mock).mock.calls[0] as [string, string];
+    expect(name).toBe('payoff-backup-stamp.json');
+    expect(JSON.parse(json)).toMatchObject({ app: 'payoff', format: 1 });
+    await waitFor(() => expect(useAppStore.getState().settings.lastBackupAt).not.toBeNull());
   });
 });

@@ -23,6 +23,8 @@ interface AppState {
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Re-read settings and data, e.g. after restoring a backup. */
+  reload: () => Promise<void>;
   setSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => Promise<void>;
 }
 
@@ -64,6 +66,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       8,
     );
     set({ loans, portfolio, asOf });
+  },
+
+  reload: async () => {
+    const ctx = get().ctx;
+    if (!ctx) return;
+    const settings = await loadSettings(ctx);
+    setDefaultDateFormat(settings.dateFormat);
+    set({ settings });
+    await get().refresh();
   },
 
   setSetting: async (key, value) => {

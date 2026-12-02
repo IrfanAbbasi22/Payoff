@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 
 import { useAppStore } from '../stores/appStore';
-import { Card, Divider, Icon, ListRow, Screen, Text, space, useColors, type IconName } from '../ui';
+import { Card, Divider, Icon, ListRow, Screen, space, useColors, type IconName } from '../ui';
 import { View } from 'react-native';
 
 function Option({ icon, title, body, onPress, disabled }: { icon: IconName; title: string; body: string; onPress: () => void; disabled?: boolean }) {
@@ -24,7 +24,7 @@ function Option({ icon, title, body, onPress, disabled }: { icon: IconName; titl
 
 export default function AddScreen() {
   const hasActive = useAppStore((s) => s.loans.some((l) => l.loan.status === 'active'));
-  const go = (path: '/loan/new' | '/payment/new' | '/simulator') => {
+  const go = (path: '/loan/new' | '/payment/new' | '/prepayment/new' | '/simulator') => {
     router.back();
     router.push(path);
   };
@@ -41,11 +41,16 @@ export default function AddScreen() {
           disabled={!hasActive}
         />
         <Divider />
+        <Option
+          icon="trending-down-outline"
+          title="Record a prepayment"
+          body={hasActive ? 'Extra payment toward principal' : 'Add a loan first'}
+          onPress={() => go('/prepayment/new')}
+          disabled={!hasActive}
+        />
+        <Divider />
         <Option icon="calculator-outline" title="Prepayment simulator" body="Compare reducing EMI vs tenure" onPress={() => go('/simulator')} />
       </Card>
-      <Text variant="caption" color="textFaint" align="center">
-        Recording real prepayments arrives in the next update.
-      </Text>
     </Screen>
   );
 }

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { BasisPoints, ISODate, Paise, PrepaymentImpact } from '../domain/types';
 import { addMonthsClamped } from '../engine/dates';
 import { checkTerms } from '../engine/emi';
 import { simulatePrepayment } from '../engine/prepayment';
+import { ImpactTable } from '../features/ImpactTable';
 import { formatDate, formatINR, formatMonths } from '../lib/format';
 import { parseAmount, parseInteger, parsePercent } from '../lib/parse';
 import { useAppStore } from '../stores/appStore';
@@ -135,14 +136,6 @@ function Results({ impact, mismatch, view, setView }: {
   const s = view === 'reduce_emi' ? e : t;
   const better = t.interestSaved >= e.interestSaved ? 'reduce_tenure' : 'reduce_emi';
   const diff = Math.abs(t.interestSaved - e.interestSaved);
-  const rows: [string, string, string, string][] = [
-    ['Outstanding', formatINR(before.outstanding, { decimals: 'never' }), formatINR(e.outstandingAfter, { decimals: 'never' }), formatINR(t.outstandingAfter, { decimals: 'never' })],
-    ['Monthly EMI', formatINR(before.emi), formatINR(e.emi), formatINR(t.emi)],
-    ['EMIs left', String(before.remainingInstallments), String(e.remainingInstallments), String(t.remainingInstallments)],
-    ['Last EMI on', before.closeDate ? formatDate(before.closeDate, 'MMM yy') : '—', e.closeDate ? formatDate(e.closeDate, 'MMM yy') : '—', t.closeDate ? formatDate(t.closeDate, 'MMM yy') : '—'],
-    ['Interest left', formatINR(before.interestRemaining, { decimals: 'never' }), formatINR(e.interestRemaining, { decimals: 'never' }), formatINR(t.interestRemaining, { decimals: 'never' })],
-    ['Interest saved', '—', formatINR(e.interestSaved, { decimals: 'never' }), formatINR(t.interestSaved, { decimals: 'never' })],
-  ];
   return (
     <Stack gap={space.lg}>
       {mismatch ? <Callout tone="warning">This EMI doesn't match the principal, rate and months entered, so "before" figures follow your EMI. Results are still comparable.</Callout> : null}
@@ -181,24 +174,7 @@ function Results({ impact, mismatch, view, setView }: {
       </Card>
 
       <SectionHeader title="Side by side" />
-      <Card padded={false}>
-        <View style={[styles.tr, styles.th]}>
-          {['', 'Now', 'Reduce EMI', 'Reduce tenure'].map((h, i) => (
-            <Text key={i} variant="caption" color="textMuted" style={[styles.td, i === 0 && styles.first, { fontWeight: '600' }]} align={i === 0 ? 'left' : 'right'}>
-              {h}
-            </Text>
-          ))}
-        </View>
-        {rows.map((r) => (
-          <View key={r[0]} style={styles.tr}>
-            {r.map((cell, i) => (
-              <Text key={i} variant="caption" numeric color={r[0] === 'Interest saved' && i > 0 && cell !== '—' ? 'success' : i === 0 ? 'textMuted' : 'text'} style={[styles.td, i === 0 && styles.first]} align={i === 0 ? 'left' : 'right'}>
-                {cell}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </Card>
+      <ImpactTable impact={impact} highlight={view} />
       <Callout tone="success" title={better === 'reduce_tenure' ? 'Reducing tenure saves more' : 'Reducing EMI saves more'}>
         {better === 'reduce_tenure'
           ? `About ${formatINR(diff, { decimals: 'never' })} more interest saved than reducing the EMI. Choose "Reduce EMI" only if you need the ${formatINR(e.emiSavedPerMonth)}/month of cash flow.`
@@ -210,10 +186,3 @@ function Results({ impact, mismatch, view, setView }: {
     </Stack>
   );
 }
-
-const styles = StyleSheet.create({
-  tr: { flexDirection: 'row', paddingHorizontal: space.md, paddingVertical: 10 },
-  th: { paddingBottom: 6 },
-  td: { flex: 1 },
-  first: { flex: 1.1 },
-});

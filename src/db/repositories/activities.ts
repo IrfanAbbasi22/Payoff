@@ -15,6 +15,9 @@ export type ActivityKind =
   | 'prepayment_edited'
   | 'prepayment_deleted'
   | 'balance_adjusted'
+  | 'balance_adjustment_removed'
+  | 'terms_changed'
+  | 'terms_change_removed'
   | 'emi_changed';
 
 export interface Activity {

@@ -5,18 +5,50 @@ import { SectionList, View } from 'react-native';
 import type { ISODate } from '../../domain/types';
 import { addMonthsClamped } from '../../engine/dates';
 import { PAYMENT_MODES } from '../../features/PaymentForm';
+import { PREPAY_MODES } from '../../features/PrepaymentForm';
 import { formatDate, formatINR, formatMonth } from '../../lib/format';
 import type { StoredPayment } from '../../db/repositories/facts';
 import { useAppStore } from '../../stores/appStore';
 import { Badge, ChipSelect, EmptyState, Fab, ListRow, Row, Stack, Text, TextField, space, useColors } from '../../ui';
 
 type Range = 'month' | '3m' | 'year' | 'all';
-type Kind = 'all' | 'full' | 'partial' | 'charges';
+type Kind = 'all' | 'full' | 'partial' | 'prepayment' | 'charges';
 
+/** One row in the unified history: an EMI payment or a prepayment. */
 interface Item {
-  payment: StoredPayment;
+  key: string;
+  type: 'emi' | 'prepayment';
+  id: string;
+  loanId: string;
   loanName: string;
+  date: string;
+  createdAt: string;
+  amount: number;
+  charges: number;
+  mode: string;
+  reference: string | null;
+  notes: string | null;
+  title: string;
   partial: boolean;
+}
+
+function emiItem(p: StoredPayment, loanName: string, partial: boolean): Item {
+  return {
+    key: `e-${p.id}`,
+    type: 'emi',
+    id: p.id,
+    loanId: p.loanId,
+    loanName,
+    date: p.paidOn,
+    createdAt: p.createdAt,
+    amount: p.amount,
+    charges: p.charges,
+    mode: PAYMENT_MODES.find((m) => m.value === p.mode)?.label ?? '',
+    reference: p.reference,
+    notes: p.notes,
+    title: `${loanName} · EMI ${p.installmentSeq}`,
+    partial,
+  };
 }
 
 export default function PaymentsScreen() {
@@ -33,24 +65,43 @@ export default function PaymentsScreen() {
     for (const l of loans) {
       for (const p of l.facts.payments) {
         const row = l.snapshot.schedule.find((r) => r.seq === p.installmentSeq);
-        out.push({ payment: p, loanName: l.loan.name, partial: !!row && p.amount < row.emi });
+        out.push(emiItem(p, l.loan.name, !!row && p.amount < row.emi));
+      }
+      for (const p of l.facts.prepayments) {
+        out.push({
+          key: `p-${p.id}`,
+          type: 'prepayment',
+          id: p.id,
+          loanId: p.loanId,
+          loanName: l.loan.name,
+          date: p.effectiveDate,
+          createdAt: '',
+          amount: p.amount,
+          charges: p.fee,
+          mode: PREPAY_MODES.find((m) => m.value === p.mode)?.label ?? '',
+          reference: p.reference,
+          notes: p.notes,
+          title: `${l.loan.name} · Prepayment`,
+          partial: false,
+        });
       }
     }
-    return out.sort((a, b) => (a.payment.paidOn < b.payment.paidOn ? 1 : a.payment.paidOn > b.payment.paidOn ? -1 : b.payment.createdAt.localeCompare(a.payment.createdAt)));
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt.localeCompare(a.createdAt)));
   }, [loans]);
 
   const from: ISODate | null =
     range === 'month' ? (`${asOf.slice(0, 7)}-01` as ISODate) : range === '3m' ? addMonthsClamped(asOf, -3, Number(asOf.slice(8))) : range === 'year' ? (`${asOf.slice(0, 4)}-01-01` as ISODate) : null;
 
-  const filtered = items.filter(({ payment: p, loanName, partial }) => {
-    if (loanId !== 'all' && p.loanId !== loanId) return false;
-    if (from && p.paidOn < from) return false;
-    if (kind === 'full' && partial) return false;
-    if (kind === 'partial' && !partial) return false;
-    if (kind === 'charges' && p.charges === 0) return false;
+  const filtered = items.filter((it) => {
+    if (loanId !== 'all' && it.loanId !== loanId) return false;
+    if (from && it.date < from) return false;
+    if (kind === 'full' && (it.type !== 'emi' || it.partial)) return false;
+    if (kind === 'partial' && !it.partial) return false;
+    if (kind === 'prepayment' && it.type !== 'prepayment') return false;
+    if (kind === 'charges' && it.charges === 0) return false;
     const q = query.trim().toLowerCase();
     if (q) {
-      const hay = [loanName, p.reference ?? '', p.notes ?? '', String(p.amount / 100), `emi ${p.installmentSeq}`].join(' ').toLowerCase();
+      const hay = [it.title, it.reference ?? '', it.notes ?? '', String(it.amount / 100), it.mode].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -59,14 +110,14 @@ export default function PaymentsScreen() {
   const sections = useMemo(() => {
     const map = new Map<string, Item[]>();
     for (const it of filtered) {
-      const key = it.payment.paidOn.slice(0, 7);
+      const key = it.date.slice(0, 7);
       map.set(key, [...(map.get(key) ?? []), it]);
     }
-    return [...map.entries()].map(([key, data]) => ({ key, title: formatMonth(`${key}-01`), total: data.reduce((s, d) => s + d.payment.amount, 0), data }));
+    return [...map.entries()].map(([key, data]) => ({ key, title: formatMonth(`${key}-01`), total: data.reduce((s, d) => s + d.amount, 0), data }));
   }, [filtered]);
 
-  const total = filtered.reduce((s, i) => s + i.payment.amount, 0);
-  const charges = filtered.reduce((s, i) => s + i.payment.charges, 0);
+  const total = filtered.reduce((s, i) => s + i.amount, 0);
+  const charges = filtered.reduce((s, i) => s + i.charges, 0);
 
   const header = (
     <Stack gap={space.md} style={{ paddingBottom: space.md }}>
@@ -93,6 +144,7 @@ export default function PaymentsScreen() {
           { value: 'all', label: 'All types' },
           { value: 'full', label: 'Full EMI' },
           { value: 'partial', label: 'Partial' },
+          { value: 'prepayment', label: 'Prepayments' },
           { value: 'charges', label: 'With charges' },
         ]}
       />
@@ -112,7 +164,7 @@ export default function PaymentsScreen() {
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <SectionList
         sections={sections}
-        keyExtractor={(i) => i.payment.id}
+        keyExtractor={(i) => i.key}
         contentContainerStyle={{ padding: space.lg, paddingBottom: 120 }}
         ListHeaderComponent={header}
         stickySectionHeadersEnabled={false}
@@ -136,18 +188,19 @@ export default function PaymentsScreen() {
         renderItem={({ item }) => (
           <View style={{ backgroundColor: c.surface, borderRadius: 12, paddingHorizontal: space.md, marginBottom: space.xs }}>
             <ListRow
-              onPress={() => router.push(`/payment/${item.payment.id}`)}
-              title={`${item.loanName} · EMI ${item.payment.installmentSeq}`}
-              subtitle={`${formatDate(item.payment.paidOn)} · ${PAYMENT_MODES.find((m) => m.value === item.payment.mode)?.label ?? ''}${item.payment.reference ? ` · ${item.payment.reference}` : ''}`}
+              onPress={() => router.push(item.type === 'emi' ? `/payment/${item.id}` : `/prepayment/${item.id}`)}
+              title={item.title}
+              subtitle={`${formatDate(item.date)} · ${item.mode}${item.reference ? ` · ${item.reference}` : ''}`}
               right={
                 <Stack gap={4} style={{ alignItems: 'flex-end' }}>
                   <Text variant="bodyStrong" numeric>
-                    {formatINR(item.payment.amount)}
+                    {formatINR(item.amount)}
                   </Text>
                   {item.partial ? <Badge label="Partial" fg="warning" bg="warningSoft" /> : null}
-                  {item.payment.charges ? (
+                  {item.type === 'prepayment' ? <Badge label="Prepayment" fg="success" bg="successSoft" /> : null}
+                  {item.charges ? (
                     <Text variant="caption" color="danger" numeric>
-                      +{formatINR(item.payment.charges)} charges
+                      +{formatINR(item.charges)} charges
                     </Text>
                   ) : null}
                 </Stack>

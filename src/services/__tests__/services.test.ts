@@ -1,5 +1,5 @@
 import { activitiesRepo } from '../../db/repositories/activities';
-import { settingsRepo } from '../../db/repositories/settings';
+import { DEFAULT_SETTINGS, settingsRepo } from '../../db/repositories/settings';
 import type { SqlDb } from '../../db/sql';
 import { openTestDatabase } from '../../db/testing/nodeDb';
 import type { LoanInput, PaymentInput } from '../../domain/validation';
@@ -235,9 +235,12 @@ describe('EMI payments', () => {
 
 describe('settings', () => {
   it('stores preferences with defaults', async () => {
-    expect(await settingsRepo.load(db)).toEqual({ theme: 'system', dateFormat: 'dd MMM yyyy', currency: 'INR' });
+    expect(await settingsRepo.load(db)).toEqual(DEFAULT_SETTINGS);
     await settingsRepo.set(db, 'theme', 'dark');
     expect((await settingsRepo.load(db)).theme).toBe('dark');
+    // A partial reminders object (e.g. from an older version) is filled with defaults.
+    await db.run("INSERT INTO app_settings (key, value_json) VALUES ('reminders', '{\"enabled\":true}')");
+    expect((await settingsRepo.load(db)).reminders).toEqual({ ...DEFAULT_SETTINGS.reminders, enabled: true });
   });
 });
 

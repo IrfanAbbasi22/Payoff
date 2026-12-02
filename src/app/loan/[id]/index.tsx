@@ -6,8 +6,11 @@ import type { Activity } from '../../../db/repositories/activities';
 import { InstallmentItem } from '../../../features/InstallmentItem';
 import { categoryLabel, repaidShare } from '../../../features/LoanCard';
 import { useActivities } from '../../../features/useActivities';
+import { useExport } from '../../../features/useExport';
 import { formatDate, formatINR, formatMonths, formatPercentBp } from '../../../lib/format';
-import { deleteLoan, markPastEmisPaid, setArchived } from '../../../services';
+import { scheduleCsv } from '../../../lib/reports';
+import { shareCsv } from '../../../platform/files';
+import { CLOSURE_LABEL, deleteLoan, markPastEmisPaid, reopenLoan, setArchived } from '../../../services';
 import { mutate, useAppStore, useLoanState } from '../../../stores/appStore';
 import {
   Badge,
@@ -19,6 +22,7 @@ import {
   Icon,
   KeyValue,
   LegendItem,
+  ListRow,
   ProgressBar,
   Row,
   Screen,
@@ -38,9 +42,15 @@ const ACTIVITY_ICON: Partial<Record<Activity['kind'], IconName>> = {
   payment_edited: 'create-outline',
   payment_deleted: 'trash-outline',
   prepayment: 'trending-down-outline',
+  prepayment_edited: 'create-outline',
+  prepayment_deleted: 'trash-outline',
   balance_adjusted: 'swap-vertical-outline',
+  balance_adjustment_removed: 'trash-outline',
+  terms_changed: 'repeat-outline',
+  terms_change_removed: 'trash-outline',
   emi_changed: 'repeat-outline',
   loan_closed: 'checkmark-done-outline',
+  loan_reopened: 'refresh-outline',
   loan_archived: 'archive-outline',
 };
 
@@ -51,6 +61,7 @@ export default function LoanDetailsScreen() {
   const activities = useActivities(id);
   const c = useColors();
   const [showAssumptions, setShowAssumptions] = useState(false);
+  const { busy, run } = useExport();
 
   if (!state) return <EmptyState icon="alert-circle-outline" title="Loan not found" body="It may have been deleted." />;
   const { loan, snapshot } = state;
@@ -69,6 +80,14 @@ export default function LoanDetailsScreen() {
         { text: 'Mark paid', onPress: () => void mutate((ctx) => markPastEmisPaid(ctx, loan.id)) },
       ],
     );
+
+  const confirmReopen = () =>
+    Alert.alert('Reopen this loan?', 'It becomes active again with its remaining schedule. A final payment recorded at closure stays as a prepayment.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Reopen', onPress: () => void mutate((ctx) => reopenLoan(ctx, loan.id)) },
+    ]);
+
+  const prepayments = [...state.facts.prepayments].reverse();
 
   const confirmDelete = () =>
     Alert.alert('Delete this loan?', `${loan.name} and all its payments will be permanently removed. Archive it instead to keep the history.`, [
@@ -137,6 +156,23 @@ export default function LoanDetailsScreen() {
         </Callout>
       ) : null}
 
+      {loan.status === 'closed' && loan.closedOn ? (
+        <Callout tone="success" title={`Closed on ${formatDate(loan.closedOn)}`}>
+          {loan.closureKind ? CLOSURE_LABEL[loan.closureKind] : 'Closed'}
+        </Callout>
+      ) : null}
+
+      {active && snapshot.outstanding === 0 ? (
+        <Callout tone="success" title="Principal fully repaid">
+          <Stack gap={space.sm}>
+            <Text variant="label" color="textMuted">
+              Once your lender confirms (NOC / closure letter), mark the loan closed to stop reminders.
+            </Text>
+            <Button title="Close loan" size="sm" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push(`/loan/${loan.id}/close`)} />
+          </Stack>
+        </Callout>
+      ) : null}
+
       {active && unrecorded.length > 1 ? (
         <Callout tone="info" title={`${unrecorded.length} past EMIs aren't recorded yet`}>
           <Stack gap={space.sm}>
@@ -149,10 +185,19 @@ export default function LoanDetailsScreen() {
       ) : null}
 
       {active ? (
-        <Row gap={space.sm}>
-          <Button title="Record payment" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/payment/new', params: { loanId: loan.id } })} />
-          <Button title="Schedule" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/loan/${loan.id}/schedule`)} />
-        </Row>
+        <Stack gap={space.sm}>
+          <Button title="Record EMI payment" onPress={() => router.push({ pathname: '/payment/new', params: { loanId: loan.id } })} />
+          <Row gap={space.sm}>
+            <Button
+              title="Prepay"
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={snapshot.outstanding === 0}
+              onPress={() => router.push({ pathname: '/prepayment/new', params: { loanId: loan.id } })}
+            />
+            <Button title="Schedule" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/loan/${loan.id}/schedule`)} />
+          </Row>
+        </Stack>
       ) : (
         <Button title="View schedule" variant="secondary" onPress={() => router.push(`/loan/${loan.id}/schedule`)} />
       )}
@@ -193,6 +238,34 @@ export default function LoanDetailsScreen() {
           <KeyValue label="Interest saved by prepaying (est.)" value={formatINR(t.interestSaved)} valueColor="success" />
         </Stack>
       </Card>
+
+      {prepayments.length > 0 ? (
+        <>
+          <SectionHeader title="Prepayments" />
+          <Card padded={false} style={{ paddingHorizontal: space.md }}>
+            {prepayments.map((p, i) => {
+              const e = snapshot.prepaymentEffects.find((x) => x.prepaymentId === p.id);
+              return (
+                <View key={p.id}>
+                  {i > 0 ? <Divider /> : null}
+                  <ListRow
+                    title={formatINR(p.amount)}
+                    subtitle={`${formatDate(p.effectiveDate)} · ${p.strategy === 'reduce_emi' ? 'Reduce EMI' : 'Reduce tenure'}`}
+                    onPress={() => router.push(`/prepayment/${p.id}`)}
+                    right={
+                      e && e.interestSaved > 0 ? (
+                        <Text variant="label" color="success" numeric>
+                          saves {formatINR(e.interestSaved, { decimals: 'never' })}
+                        </Text>
+                      ) : undefined
+                    }
+                  />
+                </View>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
 
       {/* Activity */}
       <SectionHeader title="Activity" />
@@ -242,6 +315,31 @@ export default function LoanDetailsScreen() {
           </Stack>
         </Card>
       ) : null}
+
+      <SectionHeader title="Manage" />
+      <Card padded={false} style={{ paddingHorizontal: space.md }}>
+        {active ? (
+          <>
+            <ListRow title="Lender shows a different balance" subtitle="Correct the outstanding to match your lender" onPress={() => router.push(`/loan/${loan.id}/correct`)} />
+            <Divider />
+            <ListRow title="Rate or EMI changed" subtitle="Floating rate change or renegotiated EMI" onPress={() => router.push({ pathname: '/loan/[id]/correct', params: { id: loan.id, tab: 'terms' } })} />
+            <Divider />
+            <ListRow title="Close loan" subtitle="Paid off, foreclosed or settled" onPress={() => router.push(`/loan/${loan.id}/close`)} />
+            <Divider />
+          </>
+        ) : null}
+        {loan.status === 'closed' ? (
+          <>
+            <ListRow title="Reopen loan" subtitle="If it was closed by mistake" onPress={confirmReopen} />
+            <Divider />
+          </>
+        ) : null}
+        <ListRow
+          title={busy === 'schedule' ? 'Preparing…' : 'Export schedule (CSV)'}
+          subtitle="Full amortization table for a spreadsheet"
+          onPress={() => void run('schedule', () => shareCsv(`${loan.name.replace(/[^\w-]+/g, '-')}-schedule.csv`, scheduleCsv(state)))}
+        />
+      </Card>
 
       <Row gap={space.sm}>
         {loan.status !== 'closed' ? (

@@ -157,6 +157,41 @@ export const prepaymentsRepo = {
     return rows.map(toPrepayment);
   },
 
+  async get(db: SqlDb, id: string): Promise<Prepayment | null> {
+    const row = await db.first<PrepaymentRow>('SELECT * FROM prepayments WHERE id = ? AND deleted_at IS NULL', [id]);
+    return row ? toPrepayment(row) : null;
+  },
+
+  async findByReference(db: SqlDb, loanId: string, reference: string, excludeId?: string): Promise<Prepayment | null> {
+    const row = await db.first<PrepaymentRow>(
+      'SELECT * FROM prepayments WHERE loan_id = ? AND reference = ? AND deleted_at IS NULL AND id != ?',
+      [loanId, reference, excludeId ?? ''],
+    );
+    return row ? toPrepayment(row) : null;
+  },
+
+  async insert(db: SqlDb, p: Prepayment, timestamp: string): Promise<void> {
+    await db.run(
+      `INSERT INTO prepayments (id, loan_id, effective_date, amount_paise, fee_paise, strategy, mode, reference, notes,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.id, p.loanId, p.effectiveDate, p.amount, p.fee, p.strategy, p.mode, p.reference, p.notes, timestamp, timestamp],
+    );
+  },
+
+  async update(db: SqlDb, p: Prepayment, timestamp: string): Promise<void> {
+    await db.run(
+      `UPDATE prepayments SET effective_date = ?, amount_paise = ?, fee_paise = ?, strategy = ?, mode = ?, reference = ?,
+         notes = ?, updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+      [p.effectiveDate, p.amount, p.fee, p.strategy, p.mode, p.reference, p.notes, timestamp, p.id],
+    );
+  },
+
+  async softDelete(db: SqlDb, id: string, timestamp: string): Promise<void> {
+    await db.run('UPDATE prepayments SET deleted_at = ? WHERE id = ?', [timestamp, id]);
+  },
+
   /** Store the engine's latest view of each prepayment's impact, for history screens. */
   async saveEffects(db: SqlDb, effects: readonly PrepaymentEffect[]): Promise<void> {
     for (const e of effects) {
@@ -191,25 +226,59 @@ interface TermsRow {
   reason: string | null;
 }
 
+function toAdjustment(r: AdjustmentRow): BalanceAdjustment {
+  return {
+    id: r.id,
+    loanId: r.loan_id as LoanId,
+    asOfDate: r.as_of_date as BalanceAdjustment['asOfDate'],
+    lenderBalance: r.lender_paise as BalanceAdjustment['lenderBalance'],
+    thenKeep: r.then_keep,
+    source: r.source,
+    reason: r.reason,
+  };
+}
+
 export const adjustmentsRepo = {
+  async get(db: SqlDb, id: string): Promise<BalanceAdjustment | null> {
+    const row = await db.first<AdjustmentRow>('SELECT * FROM balance_adjustments WHERE id = ?', [id]);
+    return row ? toAdjustment(row) : null;
+  },
+
+  async insert(db: SqlDb, a: BalanceAdjustment, calculated: number, timestamp: string): Promise<void> {
+    await db.run(
+      `INSERT INTO balance_adjustments (id, loan_id, as_of_date, calculated_paise, lender_paise, then_keep, source, reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [a.id, a.loanId, a.asOfDate, calculated, a.lenderBalance, a.thenKeep, a.source, a.reason, timestamp],
+    );
+  },
+
+  /** Corrections are removed outright; the activity log keeps what they were. */
+  async remove(db: SqlDb, id: string): Promise<void> {
+    await db.run('DELETE FROM balance_adjustments WHERE id = ?', [id]);
+  },
+
   async listForLoan(db: SqlDb, loanId: string): Promise<BalanceAdjustment[]> {
     const rows = await db.all<AdjustmentRow>(
       'SELECT * FROM balance_adjustments WHERE loan_id = ? ORDER BY as_of_date ASC, created_at ASC',
       [loanId],
     );
-    return rows.map((r) => ({
-      id: r.id,
-      loanId: r.loan_id as LoanId,
-      asOfDate: r.as_of_date as BalanceAdjustment['asOfDate'],
-      lenderBalance: r.lender_paise as BalanceAdjustment['lenderBalance'],
-      thenKeep: r.then_keep,
-      source: r.source,
-      reason: r.reason,
-    }));
+    return rows.map(toAdjustment);
   },
 };
 
 export const termsChangesRepo = {
+  async insert(db: SqlDb, t: TermsChange, timestamp: string): Promise<void> {
+    await db.run(
+      `INSERT INTO terms_changes (id, loan_id, effective_date, new_rate_bp, new_emi_paise, reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [t.id, t.loanId, t.effectiveDate, t.newRate, t.newEmi, t.reason, timestamp],
+    );
+  },
+
+  async remove(db: SqlDb, id: string): Promise<void> {
+    await db.run('DELETE FROM terms_changes WHERE id = ?', [id]);
+  },
+
   async listForLoan(db: SqlDb, loanId: string): Promise<TermsChange[]> {
     const rows = await db.all<TermsRow>(
       'SELECT * FROM terms_changes WHERE loan_id = ? ORDER BY effective_date ASC, created_at ASC',

@@ -3,16 +3,40 @@ import type { SqlDb } from '../sql';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type DateFormatPreference = 'dd MMM yyyy' | 'dd/MM/yyyy' | 'yyyy-MM-dd';
 
+export interface ReminderSettings {
+  enabled: boolean;
+  /** Local hour (0-23) reminders fire at. */
+  hour: number;
+  threeDaysBefore: boolean;
+  dayBefore: boolean;
+  dueDay: boolean;
+  overdue: boolean;
+}
+
 export interface AppSettings {
   theme: ThemePreference;
   dateFormat: DateFormatPreference;
   currency: 'INR';
+  reminders: ReminderSettings;
+  /** ISO timestamp of the last backup the user exported. */
+  lastBackupAt: string | null;
 }
+
+export const DEFAULT_REMINDERS: ReminderSettings = {
+  enabled: false,
+  hour: 9,
+  threeDaysBefore: true,
+  dayBefore: true,
+  dueDay: true,
+  overdue: true,
+};
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   dateFormat: 'dd MMM yyyy',
   currency: 'INR',
+  reminders: DEFAULT_REMINDERS,
+  lastBackupAt: null,
 };
 
 export const settingsRepo = {
@@ -26,7 +50,8 @@ export const settingsRepo = {
         // Ignore a corrupt value and fall back to the default.
       }
     }
-    return { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) };
+    const merged = { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) };
+    return { ...merged, reminders: { ...DEFAULT_REMINDERS, ...merged.reminders } };
   },
 
   async set<K extends keyof AppSettings>(db: SqlDb, key: K, value: AppSettings[K]): Promise<void> {
