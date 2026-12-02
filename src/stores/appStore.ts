@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { getDatabase } from '../db/expoDb';
 import { DEFAULT_SETTINGS, type AppSettings } from '../db/repositories/settings';
 import type { ISODate } from '../domain/types';
+import { setDefaultDateFormat } from '../lib/format';
 import { summarizePortfolio, type PortfolioSummary } from '../engine/portfolio';
 import { listLoanStates, loadSettings, saveSetting, today, type LoanState, type ServiceContext } from '../services';
 
@@ -43,6 +44,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const db = await getDatabase();
       const ctx: ServiceContext = { db, now: clock, newId: () => Crypto.randomUUID() };
       const settings = await loadSettings(ctx);
+      setDefaultDateFormat(settings.dateFormat);
       set({ ctx, settings });
       await get().refresh();
       set({ status: 'ready' });
@@ -67,7 +69,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSetting: async (key, value) => {
     const ctx = get().ctx;
     set({ settings: { ...get().settings, [key]: value } });
+    if (key === 'dateFormat') setDefaultDateFormat(value as string);
     if (ctx) await saveSetting(ctx, key, value);
+    // Re-derive so every screen re-renders with the new preference.
+    await get().refresh();
   },
 }));
 

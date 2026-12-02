@@ -49,8 +49,15 @@ export function formatPercentBp(bp: number): string {
   return `${(bp / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 }
 
+let defaultDatePattern = 'dd MMM yyyy';
+
+/** Set the app-wide date format chosen in Settings. */
+export function setDefaultDateFormat(pattern: string): void {
+  defaultDatePattern = pattern;
+}
+
 /** Format a calendar date without time-zone shifts. */
-export function formatDate(date: ISODate | string, pattern = 'dd MMM yyyy'): string {
+export function formatDate(date: ISODate | string, pattern = defaultDatePattern): string {
   const { y, m, d } = parts(date as ISODate);
   return formatDateFns(new Date(y, m - 1, d), pattern);
 }

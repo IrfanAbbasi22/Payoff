@@ -7,7 +7,7 @@ import { InstallmentItem } from '../../../features/InstallmentItem';
 import { categoryLabel, repaidShare } from '../../../features/LoanCard';
 import { useActivities } from '../../../features/useActivities';
 import { formatDate, formatINR, formatMonths, formatPercentBp } from '../../../lib/format';
-import { deleteLoan, setArchived } from '../../../services';
+import { deleteLoan, markPastEmisPaid, setArchived } from '../../../services';
 import { mutate, useAppStore, useLoanState } from '../../../stores/appStore';
 import {
   Badge,
@@ -58,6 +58,17 @@ export default function LoanDetailsScreen() {
   const upcoming = snapshot.schedule.filter((r) => r.status !== 'paid').slice(0, 3);
   const mismatch = snapshot.warnings.find((w) => w.code === 'EMI_TERMS_MISMATCH');
   const active = loan.status === 'active';
+  const unrecorded = snapshot.schedule.filter((r) => r.dueDate <= asOf && r.paidAmount === 0 && r.emi > 0);
+
+  const confirmBackfill = () =>
+    Alert.alert(
+      `Mark ${unrecorded.length} past EMI${unrecorded.length === 1 ? '' : 's'} as paid?`,
+      'Each is recorded as a full auto-debit payment on its due date. You can edit or delete any of them later.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Mark paid', onPress: () => void mutate((ctx) => markPastEmisPaid(ctx, loan.id)) },
+      ],
+    );
 
   const confirmDelete = () =>
     Alert.alert('Delete this loan?', `${loan.name} and all its payments will be permanently removed. Archive it instead to keep the history.`, [
@@ -123,6 +134,17 @@ export default function LoanDetailsScreen() {
       {mismatch && mismatch.code === 'EMI_TERMS_MISMATCH' ? (
         <Callout tone="warning" title="EMI and terms don't match">
           {`The terms imply an EMI of ${formatINR(mismatch.expectedEmi)}, but the loan uses ${formatINR(mismatch.givenEmi)}. The schedule follows your EMI. Edit the loan to fix the rate or EMI.`}
+        </Callout>
+      ) : null}
+
+      {active && unrecorded.length > 1 ? (
+        <Callout tone="info" title={`${unrecorded.length} past EMIs aren't recorded yet`}>
+          <Stack gap={space.sm}>
+            <Text variant="label" color="textMuted">
+              If they were paid on time (e.g. auto-debit), record them all at once.
+            </Text>
+            <Button title={`Mark ${unrecorded.length} as paid`} size="sm" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={confirmBackfill} />
+          </Stack>
         </Callout>
       ) : null}
 

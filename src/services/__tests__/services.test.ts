@@ -9,6 +9,7 @@ import {
   deletePayment,
   getLoanState,
   listLoanStates,
+  markPastEmisPaid,
   recordPayment,
   ServiceError,
   setArchived,
@@ -237,5 +238,17 @@ describe('settings', () => {
     expect(await settingsRepo.load(db)).toEqual({ theme: 'system', dateFormat: 'dd MMM yyyy', currency: 'INR' });
     await settingsRepo.set(db, 'theme', 'dark');
     expect((await settingsRepo.load(db)).theme).toBe('dark');
+  });
+});
+
+describe('bulk backfill', () => {
+  it('marks every unpaid past EMI as paid on its due date, leaving partial ones alone', async () => {
+    const id = await createLoan(ctx, loanInput());
+    await recordPayment(ctx, payment(id, { installmentSeq: 2, paidOn: '2025-03-05', amount: 100000 }));
+    const count = await markPastEmisPaid(ctx, id);
+    expect(count).toBe(2); // EMIs 1 and 3 (5 Feb, 5 Apr); EMI 2 is partial
+    const s = await getLoanState(ctx, id);
+    expect(s.snapshot.schedule.slice(0, 4).map((r) => r.status)).toEqual(['paid', 'partial', 'paid', 'pending']);
+    expect(s.facts.payments.find((p) => p.installmentSeq === 3)?.paidOn).toBe('2025-04-05');
   });
 });

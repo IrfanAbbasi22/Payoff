@@ -136,3 +136,50 @@ function strip(p: StoredPayment): EmiPayment {
   const { createdAt: _c, updatedAt: _u, ...rest } = p;
   return rest;
 }
+
+/**
+ * Backfill helper for loans added after they started: records a full payment
+ * on its due date for every unpaid EMI due on or before `upTo` (default today).
+ * Only for EMIs with nothing paid yet; partial ones are left for the user.
+ */
+export async function markPastEmisPaid(
+  ctx: ServiceContext,
+  loanId: string,
+  mode: EmiPayment['mode'] = 'auto_debit',
+  upTo?: ISODate,
+): Promise<number> {
+  const state = await getLoanState(ctx, loanId);
+  if (state.loan.status !== 'active') throw new ServiceError('LOAN_NOT_ACTIVE', 'Payments can only be recorded on active loans');
+  const limit = upTo ?? today(ctx);
+  const rows = state.snapshot.schedule.filter((r) => r.dueDate <= limit && r.paidAmount === 0 && r.emi > 0);
+  if (rows.length === 0) return 0;
+  await ctx.db.transaction(async (tx) => {
+    for (const r of rows) {
+      await paymentsRepo.insert(
+        tx,
+        {
+          id: ctx.newId(),
+          loanId: loanId as LoanId,
+          installmentSeq: r.seq,
+          paidOn: r.dueDate,
+          amount: r.emi,
+          charges: 0 as EmiPayment['charges'],
+          mode,
+          reference: null,
+          notes: 'Marked paid in bulk',
+        },
+        timestamp(ctx),
+      );
+    }
+    await logActivity(ctx, tx, {
+      loanId,
+      kind: 'emi_paid',
+      occurredOn: limit,
+      refTable: 'emi_payments',
+      refId: null,
+      summary: `${rows.length} past EMI${rows.length === 1 ? '' : 's'} (#${rows[0]!.seq}–#${rows[rows.length - 1]!.seq}) marked paid on their due dates`,
+    });
+    await recalcLoan(ctx, tx, loanId);
+  });
+  return rows.length;
+}
