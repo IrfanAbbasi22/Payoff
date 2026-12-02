@@ -21,7 +21,14 @@
       "package": "com.irfanabbasi.payoff"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "Payoff",
+      "shortName": "Payoff",
+      "themeColor": "#0B7A6B",
+      "backgroundColor": "#F5F6F8",
+      "description": "Track loans, EMIs and prepayments"
     },
     "scheme": "payoff",
     "plugins": [

@@ -13,6 +13,13 @@ export interface ReminderSettings {
   overdue: boolean;
 }
 
+/** Google Drive sync on this device. Not synced itself: each device connects separately. */
+export interface SyncSettings {
+  enabled: boolean;
+  account: string | null;
+  lastSyncedAt: string | null;
+}
+
 export interface AppSettings {
   theme: ThemePreference;
   dateFormat: DateFormatPreference;
@@ -20,7 +27,10 @@ export interface AppSettings {
   reminders: ReminderSettings;
   /** ISO timestamp of the last backup the user exported. */
   lastBackupAt: string | null;
+  sync: SyncSettings;
 }
+
+export const DEFAULT_SYNC: SyncSettings = { enabled: false, account: null, lastSyncedAt: null };
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
   enabled: false,
@@ -37,6 +47,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'INR',
   reminders: DEFAULT_REMINDERS,
   lastBackupAt: null,
+  sync: DEFAULT_SYNC,
 };
 
 export const settingsRepo = {
@@ -51,7 +62,7 @@ export const settingsRepo = {
       }
     }
     const merged = { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) };
-    return { ...merged, reminders: { ...DEFAULT_REMINDERS, ...merged.reminders } };
+    return { ...merged, reminders: { ...DEFAULT_REMINDERS, ...merged.reminders }, sync: { ...DEFAULT_SYNC, ...merged.sync } };
   },
 
   async set<K extends keyof AppSettings>(db: SqlDb, key: K, value: AppSettings[K]): Promise<void> {

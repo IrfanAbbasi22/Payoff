@@ -13,7 +13,8 @@ It tracks every active loan, the monthly EMIs, partial payments, prepayments (re
 | 3 | Loans, dashboard, calendar, EMI payments, details, history | Done |
 | 4 | Prepayment flow, simulator, balance corrections, rate changes, closure | In review |
 | 5 | Reminders, reports, CSV/PDF export, backup and restore | In review (same PR as phase 4) |
-| 6 | Device testing, accessibility, EAS build | |
+| 6 | Desktop browser version + Google Drive sync, EAS build | In review |
+| 7 | Device testing, accessibility | |
 
 ## Calculation engine
 
@@ -49,6 +50,10 @@ src/
 1. Install **Expo Go** from the App Store / Play Store.
 2. `npm install` then `npm start`.
 3. Scan the QR code (Camera app on iPhone, Expo Go on Android).
+
+## Desktop (browser) and sync
+
+The same app runs in a desktop browser (`npm run web` locally; deployed to GitHub Pages by `.github/workflows/pages.yml`). Phone and browser stay in step through a private file in your own Google Drive. One-time setup: [docs/sync-setup.md](docs/sync-setup.md).
 
 EMI reminders are local notifications, so they work in Expo Go without any server. Turn them on under Settings → EMI reminders.
 

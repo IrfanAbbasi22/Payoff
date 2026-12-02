@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { BalanceAdjustment, ISODate } from '../../../domain/types';
 import { isValidISODate } from '../../../engine/dates';
@@ -35,6 +35,7 @@ import {
   TextField,
   space,
 } from '../../../ui';
+import { Alert } from '../../../platform/alert';
 
 const SOURCES: { value: BalanceAdjustment['source']; label: string }[] = [
   { value: 'app_screenshot', label: 'Lender app' },

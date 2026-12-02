@@ -174,7 +174,7 @@ export async function deleteLoan(ctx: ServiceContext, loanId: string): Promise<v
   await ctx.db.transaction(async (tx) => {
     const loan = await loansRepo.get(tx, loanId);
     if (!loan) throw new ServiceError('NOT_FOUND', 'Loan not found');
-    await loansRepo.remove(tx, loanId);
+    await loansRepo.remove(tx, loanId, timestamp(ctx));
   });
 }
 

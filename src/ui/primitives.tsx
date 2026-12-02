@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -152,10 +153,13 @@ export function Button({ title, variant = 'primary', loading, size = 'md', icon,
   );
 }
 
+/** On desktop browsers keep pages a readable width, centred. */
+export const WIDE: ViewStyle = Platform.OS === 'web' ? { width: '100%', maxWidth: 880, alignSelf: 'center' } : {};
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   numeric: { fontVariant: ['tabular-nums'] },
-  screenContent: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl * 3 },
+  screenContent: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl * 3, ...WIDE },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, borderTopWidth: StyleSheet.hairlineWidth },
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   cardPadded: { padding: space.lg },

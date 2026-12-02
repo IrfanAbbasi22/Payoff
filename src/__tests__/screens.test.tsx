@@ -21,6 +21,13 @@ jest.mock('../platform/notifications', () => ({
   syncReminders: jest.fn(() => Promise.resolve()),
   onReminderTapped: jest.fn(() => () => undefined),
   requestNotificationPermission: jest.fn(() => Promise.resolve(true)),
+  remindersSupported: true,
+}));
+jest.mock('../platform/googleAuth', () => ({
+  googleSyncAvailable: () => false,
+  getAccessToken: jest.fn(() => Promise.resolve(null)),
+  invalidateToken: jest.fn(() => Promise.resolve()),
+  signOutGoogle: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../platform/files', () => ({
   shareCsv: jest.fn(() => Promise.resolve()),
@@ -290,6 +297,7 @@ describe('prepayments, corrections, closure, reports, backup', () => {
   it('settings backs up all data', async () => {
     await open('/settings');
     expect(await screen.findByText('Remind me about EMIs')).toBeTruthy();
+    expect(screen.getByText(/Sync isn't available in this version/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Back up now'));
     await waitFor(() => expect(shareTextFile).toHaveBeenCalled());
     const [name, json] = (shareTextFile as jest.Mock).mock.calls[0] as [string, string];

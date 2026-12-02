@@ -1,12 +1,13 @@
 import { router, Stack as RouterStack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { PaymentForm, PAYMENT_MODES } from '../../features/PaymentForm';
 import { formatDate, formatINR } from '../../lib/format';
 import { deletePayment, updatePayment } from '../../services';
 import { mutate, useAppStore } from '../../stores/appStore';
 import { Button, Card, EmptyState, KeyValue, Screen, StatusBadge, Text, space } from '../../ui';
+import { Alert } from '../../platform/alert';
 
 export default function PaymentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

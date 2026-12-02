@@ -67,9 +67,9 @@ async function expectError(p: Promise<unknown>, code: ServiceError['code']) {
 }
 
 describe('migrations', () => {
-  it('creates the schema at version 1', async () => {
+  it('creates the schema at the latest version', async () => {
     const v = await db.first<{ user_version: number }>('PRAGMA user_version');
-    expect(v?.user_version).toBe(1);
+    expect(v?.user_version).toBe(2);
     const tables = await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
     expect(tables.map((t) => t.name)).toEqual(
       expect.arrayContaining(['loans', 'installments', 'emi_payments', 'prepayments', 'balance_adjustments', 'terms_changes', 'loan_activities', 'app_settings']),

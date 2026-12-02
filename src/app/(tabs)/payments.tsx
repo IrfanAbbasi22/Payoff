@@ -9,7 +9,7 @@ import { PREPAY_MODES } from '../../features/PrepaymentForm';
 import { formatDate, formatINR, formatMonth } from '../../lib/format';
 import type { StoredPayment } from '../../db/repositories/facts';
 import { useAppStore } from '../../stores/appStore';
-import { Badge, ChipSelect, EmptyState, Fab, ListRow, Row, Stack, Text, TextField, space, useColors } from '../../ui';
+import { Badge, ChipSelect, EmptyState, Fab, ListRow, Row, Stack, Text, TextField, WIDE, space, useColors } from '../../ui';
 
 type Range = 'month' | '3m' | 'year' | 'all';
 type Kind = 'all' | 'full' | 'partial' | 'prepayment' | 'charges';
@@ -165,7 +165,7 @@ export default function PaymentsScreen() {
       <SectionList
         sections={sections}
         keyExtractor={(i) => i.key}
-        contentContainerStyle={{ padding: space.lg, paddingBottom: 120 }}
+        contentContainerStyle={[{ padding: space.lg, paddingBottom: 120 }, WIDE]}
         ListHeaderComponent={header}
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={

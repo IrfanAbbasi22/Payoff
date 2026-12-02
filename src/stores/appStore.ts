@@ -94,12 +94,21 @@ export function useServiceContext(): ServiceContext {
   return ctx;
 }
 
+const changeListeners = new Set<() => void>();
+
+/** Called after every local write (used to schedule a sync). Returns an unsubscribe function. */
+export function onLocalChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
 /** Run a write through a service, then reload derived state. */
 export async function mutate<T>(fn: (ctx: ServiceContext) => Promise<T>): Promise<T> {
   const { ctx, refresh } = useAppStore.getState();
   if (!ctx) throw new Error('Database not ready');
   const result = await fn(ctx);
   await refresh();
+  for (const l of changeListeners) l();
   return result;
 }
 

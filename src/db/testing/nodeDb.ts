@@ -3,10 +3,15 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 
+import initSqlJs from 'sql.js';
+
 import { CONNECTION_PRAGMAS, migrate } from '../migrations';
+import { openSqlJsDatabase, type ByteStore } from '../sqljsDb';
 import type { SqlDb, SqlValue } from '../sql';
 
 export async function openTestDatabase(): Promise<SqlDb & { close(): void }> {
+  // `TEST_DB=sqljs npm test` runs the whole suite on the browser build's sql.js adapter instead.
+  if (process.env.TEST_DB === 'sqljs') return openSqlJsTestDatabase();
   const database = new DatabaseSync(':memory:');
   database.exec(CONNECTION_PRAGMAS);
   let depth = 0;
@@ -43,4 +48,22 @@ export async function openTestDatabase(): Promise<SqlDb & { close(): void }> {
   };
   await migrate(db);
   return db;
+}
+
+/** In-memory byte store standing in for IndexedDB. */
+export function memoryStore(initial: Uint8Array | null = null): ByteStore & { bytes: Uint8Array | null; saves: number } {
+  const store = {
+    bytes: initial,
+    saves: 0,
+    load: async () => store.bytes,
+    save: async (b: Uint8Array) => {
+      store.bytes = b;
+      store.saves++;
+    },
+  };
+  return store;
+}
+
+export async function openSqlJsTestDatabase(store: ByteStore = memoryStore()) {
+  return openSqlJsDatabase(await initSqlJs(), store, { saveDelayMs: 0 });
 }

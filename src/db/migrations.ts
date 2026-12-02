@@ -153,7 +153,34 @@ CREATE TABLE scheduled_notifications (
 );
 `,
   },
+  {
+    version: 2,
+    name: 'sync',
+    sql: `
+ALTER TABLE balance_adjustments ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+UPDATE balance_adjustments SET updated_at = created_at;
+ALTER TABLE terms_changes ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+UPDATE terms_changes SET updated_at = created_at;
+
+-- Hard deletes leave a tombstone so other devices drop the row on their next sync.
+CREATE TABLE sync_tombstones (
+  table_name TEXT NOT NULL,
+  row_id     TEXT NOT NULL,
+  deleted_at TEXT NOT NULL,
+  PRIMARY KEY (table_name, row_id)
+);
+`,
+  },
 ];
+
+/** Hard delete that other devices learn about through sync. */
+export async function recordTombstone(db: SqlDb, table: string, rowId: string, deletedAt: string): Promise<void> {
+  await db.run(
+    `INSERT INTO sync_tombstones (table_name, row_id, deleted_at) VALUES (?, ?, ?)
+     ON CONFLICT(table_name, row_id) DO UPDATE SET deleted_at = MAX(deleted_at, excluded.deleted_at)`,
+    [table, rowId, deletedAt],
+  );
+}
 
 /** Connection settings applied on every open. */
 export const CONNECTION_PRAGMAS = 'PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;';
