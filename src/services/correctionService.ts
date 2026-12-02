@@ -77,7 +77,7 @@ export async function deleteBalanceCorrection(ctx: ServiceContext, adjustmentId:
   await ctx.db.transaction(async (tx) => {
     const before = await adjustmentsRepo.get(tx, adjustmentId);
     if (!before) throw new ServiceError('NOT_FOUND', 'Correction not found');
-    await adjustmentsRepo.remove(tx, adjustmentId);
+    await adjustmentsRepo.remove(tx, adjustmentId, timestamp(ctx));
     await logActivity(ctx, tx, {
       loanId: before.loanId,
       kind: 'balance_adjustment_removed',
@@ -137,7 +137,7 @@ export async function deleteTermsChange(ctx: ServiceContext, changeId: string, l
     const state = await getLoanState({ ...ctx, db: tx }, loanId);
     const before = state.facts.termsChanges.find((t) => t.id === changeId);
     if (!before) throw new ServiceError('NOT_FOUND', 'Change not found');
-    await termsChangesRepo.remove(tx, changeId);
+    await termsChangesRepo.remove(tx, changeId, timestamp(ctx));
     await logActivity(ctx, tx, {
       loanId,
       kind: 'terms_change_removed',

@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 
 import type { PlannedReminder } from '../lib/reminderPlan';
 
+export const remindersSupported = true;
+
 const CHANNEL_ID = 'emi-reminders';
 let configured = false;
 let queue: Promise<unknown> = Promise.resolve();

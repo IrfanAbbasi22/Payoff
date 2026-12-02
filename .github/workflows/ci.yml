@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run check:deps
+      - run: npm test -- --ci
+      # The browser build uses a different database adapter; run the service tests on it too.
+      - run: npx jest --ci src/services src/sync src/db
+        env:
+          TEST_DB: sqljs

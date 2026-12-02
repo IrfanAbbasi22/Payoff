@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert } from '../platform/alert';
 
 /** Run an export/share action with a busy flag and a friendly error. */
 export function useExport() {

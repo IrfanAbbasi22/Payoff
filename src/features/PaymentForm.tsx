@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Alert } from 'react-native';
 
 import type { ISODate } from '../domain/types';
 import { paymentFormSchema, paymentFormToInput, type PaymentFormValues, type PaymentInput } from '../domain/validation';
@@ -9,6 +8,7 @@ import { formatDate, formatINR } from '../lib/format';
 import { parseAmount } from '../lib/parse';
 import { ServiceError, type LoanState, type RecordPaymentOptions } from '../services';
 import { Button, Callout, ChipSelect, DateField, MoneyField, SectionHeader, Stack, Text, TextField, space } from '../ui';
+import { Alert } from '../platform/alert';
 
 export const PAYMENT_MODES = [
   { value: 'auto_debit', label: 'Auto-debit' },

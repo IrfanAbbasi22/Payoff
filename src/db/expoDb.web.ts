@@ -1,0 +1,83 @@
+import initSqlJs from 'sql.js/dist/sql-wasm-inline.js';
+
+import { openSqlJsDatabase, type ByteStore, type SqlJsDb } from './sqljsDb';
+import type { SqlDb } from './sql';
+
+/**
+ * Browser build: SQLite runs in WebAssembly (sql.js) and the database file is
+ * kept in IndexedDB. expo-sqlite's web backend needs cross-origin isolation
+ * headers that static hosts like GitHub Pages can't send, so it is not used.
+ */
+export const DATABASE_NAME = 'payoff.db';
+
+const IDB_NAME = 'payoff';
+const IDB_STORE = 'files';
+
+function idb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Could not open browser storage'));
+  });
+}
+
+function request<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return idb().then(
+    (database) =>
+      new Promise<T>((resolve, reject) => {
+        const tx = database.transaction(IDB_STORE, mode);
+        const req = fn(tx.objectStore(IDB_STORE));
+        tx.oncomplete = () => resolve(req.result);
+        tx.onerror = () => reject(tx.error ?? new Error('Browser storage error'));
+      }),
+  );
+}
+
+export const indexedDbStore: ByteStore = {
+  load: async () => {
+    const value = await request<unknown>('readonly', (s) => s.get(DATABASE_NAME));
+    return value instanceof Uint8Array ? value : value instanceof ArrayBuffer ? new Uint8Array(value) : null;
+  },
+  save: async (bytes) => {
+    await request('readwrite', (s) => s.put(bytes, DATABASE_NAME));
+  },
+};
+
+/** Only one tab may own the database, or the tabs would overwrite each other's saves. */
+async function claimTab(): Promise<void> {
+  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+  if (!locks) return;
+  await new Promise<void>((resolve, reject) => {
+    void locks.request('payoff-db', { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        reject(new Error('Payoff is already open in another tab or window. Close it there, then reload this page.'));
+        return undefined;
+      }
+      resolve();
+      return new Promise<void>(() => undefined); // hold until the tab closes
+    });
+  });
+}
+
+let opening: Promise<SqlJsDb> | null = null;
+
+export function getDatabase(): Promise<SqlDb> {
+  if (!opening) {
+    opening = (async () => {
+      await claimTab();
+      const SQL = await initSqlJs();
+      const db = await openSqlJsDatabase(SQL, indexedDbStore);
+      const flush = () => void db.flush();
+      window.addEventListener('pagehide', flush);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flush();
+      });
+      return db;
+    })().catch((error: unknown) => {
+      opening = null;
+      throw error;
+    });
+  }
+  return opening;
+}
