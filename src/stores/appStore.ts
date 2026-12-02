@@ -1,4 +1,3 @@
-import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
 
 import { getDatabase } from '../db/expoDb';
@@ -7,6 +6,7 @@ import type { ISODate } from '../domain/types';
 import { setDefaultDateFormat } from '../lib/format';
 import { summarizePortfolio, type PortfolioSummary } from '../engine/portfolio';
 import { listLoanStates, loadSettings, saveSetting, today, type LoanState, type ServiceContext } from '../services';
+import { newUuid } from '../lib/uuid';
 
 /**
  * Thin cache over the services. Screens read derived state from here and send
@@ -44,7 +44,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ status: 'loading', error: null });
     try {
       const db = await getDatabase();
-      const ctx: ServiceContext = { db, now: clock, newId: () => Crypto.randomUUID() };
+      const ctx: ServiceContext = { db, now: clock, newId: newUuid };
       const settings = await loadSettings(ctx);
       setDefaultDateFormat(settings.dateFormat);
       set({ ctx, settings });
