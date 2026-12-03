@@ -1,0 +1,35 @@
+/**
+ * Every in-app URL. The site is a static export, so pages for one record take
+ * the id as a query parameter (`/loan/?id=…`) instead of a path segment: there
+ * is one HTML file per page, not per loan.
+ */
+type Params = Record<string, string | number | undefined | null>;
+
+function withQuery(path: string, params?: Params): string {
+  if (!params) return path;
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') search.set(k, String(v));
+  const s = search.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+export const to = {
+  dashboard: '/',
+  loans: '/loans/',
+  calendar: '/calendar/',
+  payments: '/payments/',
+  settings: '/settings/',
+  add: '/add/',
+  simulator: '/simulator/',
+  reports: '/reports/',
+  newLoan: '/loan/new/',
+  loan: (id: string) => withQuery('/loan/', { id }),
+  editLoan: (id: string) => withQuery('/loan/edit/', { id }),
+  schedule: (id: string) => withQuery('/loan/schedule/', { id }),
+  closeLoan: (id: string, extra?: { amount?: string; date?: string }) => withQuery('/loan/close/', { id, ...extra }),
+  correctLoan: (id: string, tab?: 'terms') => withQuery('/loan/correct/', { id, tab }),
+  newPayment: (p?: { loanId?: string; seq?: number | string }) => withQuery('/payment/new/', p),
+  payment: (id: string) => withQuery('/payment/', { id }),
+  newPrepayment: (p?: { loanId?: string }) => withQuery('/prepayment/new/', p),
+  prepayment: (id: string) => withQuery('/prepayment/', { id }),
+} as const;

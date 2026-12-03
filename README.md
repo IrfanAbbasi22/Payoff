@@ -1,24 +1,21 @@
 # Payoff
 
-A personal, offline-first loan and EMI tracker for iOS and Android, built with Expo and TypeScript.
+A personal, offline-first loan and EMI tracker that runs in the browser and installs to your phone or computer's home screen. Built with Next.js and TypeScript.
 
-It tracks every active loan, the monthly EMIs, partial payments, prepayments (reduce EMI or reduce tenure), lender balance corrections, and progress toward being debt-free. All data stays on the device in SQLite.
+It tracks every active loan, the monthly EMIs, partial payments, prepayments (reduce EMI or reduce tenure), lender balance corrections, and progress toward being debt-free. Data is kept on the device and saved to a private file in your own Google Drive, so your phone and computer stay in step.
 
-## Status
+Step-by-step setup (run locally, Google sign-in, go live, add to the home screen): [docs/setup-guide.md](docs/setup-guide.md).
 
-| Phase | What | State |
-| --- | --- | --- |
-| 1 | Calculation engine + tests | Done |
-| 2 | Foundation: SQLite, services, stores, design system | Done |
-| 3 | Loans, dashboard, calendar, EMI payments, details, history | Done |
-| 4 | Prepayment flow, simulator, balance corrections, rate changes, closure | In review |
-| 5 | Reminders, reports, CSV/PDF export, backup and restore | In review (same PR as phase 4) |
-| 6 | Desktop browser version + Google Drive sync, EAS build | In review |
-| 7 | Device testing, accessibility | |
+## How it works
+
+- **Web app, installable.** A static Next.js export (`output: 'export'`) with a web app manifest and a service worker, so browsers offer **Install** / **Add to Home Screen**. Once loaded it works offline, and it shows a **Reload** banner when a new version is deployed.
+- **Data on the device.** SQLite compiled to WebAssembly ([sql.js](https://sql.js.org)) with the database file kept in IndexedDB. Only one tab can hold the data at a time, so two tabs can't overwrite each other.
+- **Google Drive sync.** Sign in with Google (Google Identity Services, `drive.appdata` scope). Payoff keeps one JSON file in Drive's hidden app folder and can't see any of your other files. It syncs when the app opens or comes back to the front, a few seconds after each change, and when you tap the sync status in the header. Changes from different devices are merged record by record; nothing is overwritten wholesale.
+- **No server.** The build is plain files you can host anywhere (GitHub Pages via `.github/workflows/pages.yml`).
 
 ## Calculation engine
 
-`src/engine` is pure TypeScript with no React or database imports, so every rule is unit-tested in plain Jest.
+`src/lib/engine` is pure TypeScript with no React or database imports, so every rule is unit-tested.
 
 - **Money** is integer paise (`₹1 = 100`), rates are basis points (`18% = 1800`). No floating-point rupees are stored.
 - **Facts vs projection.** EMI payments, prepayments, lender corrections and terms changes are dated facts. `replayLoan(terms, facts, asOf)` replays them into the schedule, outstanding balance and totals. Facts are never rewritten; the schedule is always re-derived.
@@ -34,38 +31,71 @@ It tracks every active loan, the monthly EMIs, partial payments, prepayments (re
 ## Project layout
 
 ```
+public/
+  icons/                 app icons for the home screen and install prompt
+  sw.js                  service worker (stays at the root so it controls the whole site;
+                         its file list and version are filled in after each build)
 src/
-  app/        Expo Router screens only (tabs: Dashboard, Loans, Calendar, Payments, Settings)
-  engine/     pure TypeScript calculations, no React or SQLite
-  domain/     shared types and Zod validation
-  db/         SQLite migrations, repositories, expo-sqlite adapter (+ node:sqlite adapter for tests)
-  services/   every write: validate → one transaction → replay → persist → activity log
-  stores/     Zustand cache of derived loan state; screens never write directly
-  features/   screen-level components (loan form, payment form, loan card, EMI row)
-  ui/         design tokens, light/dark theme, component kit
+  app/                   routes (Next.js App Router)
+    (tabs)/              the five pages with the bottom tab bar: Dashboard (/), loans,
+                         calendar, payments, settings. The group name is not in the URL.
+    loan/  payment/  prepayment/   record pages and their forms (new, edit, close, …)
+    add/  reports/  simulator/
+    layout.tsx  not-found.tsx  globals.css  manifest.ts  icon.png  apple-icon.png
+  features/              one folder per business feature
+    loans/               components/ hooks/ services/ schemas/
+    payments/            components/ services/ schemas/
+    prepayments/         components/ services/ schemas/
+    reports/             utils/ (CSV and PDF builders)
+    settings/            services/ (settings, backup and restore)
+    sync/                components/ hooks/ services/ utils/ (Drive sync and merge)
+  components/
+    ui/                  design system: theme tokens, icons, buttons, fields, cards, dialog
+    layout/              app frame: App (boot), Shell (sidebar, tab bar), Page (header), Boot
+  lib/                   building blocks with no UI
+    engine/              loan calculations: pure TypeScript, no React or database
+    db/                  SQLite (sql.js) in IndexedDB: client, migrations, queries/
+    google/              Google sign-in and the Drive file API
+    pwa/                 service worker registration and the install prompt
+    files.ts             download, share, print and open files
+    serviceContext.ts    what every service gets: db, clock, id generator; ServiceError
+  hooks/                 app-wide hooks: useAppStore (loan state cache), useNav, useExport
+  config/routes.ts       every in-app URL
+  types/                 domain types (Loan, facts, snapshot, …)
+  utils/                 format, parse, uuid, shared validation fields
+tests/
+  unit/                  engine and pure helpers
+  integration/           services, sync and storage against a real SQLite database
+  fixtures/              loan builders and the test database
+scripts/
+  postbuild.mjs          finishes the static export after `next build`
+  preview.mjs            serves the build locally
 ```
 
-## Running it on your phone
+Every write goes page → feature service (validate → one transaction → replay → persist → activity log) → `lib/db`. Pages never run SQL; they read loan state from `useAppStore`.
 
-1. Install **Expo Go** from the App Store / Play Store.
-2. `npm install` then `npm start`.
-3. Scan the QR code (Camera app on iPhone, Expo Go on Android).
+Imports across folders use the `@/` alias (`@/features/loans/services/loanService`); files inside one feature import each other relatively.
 
-## Desktop (browser) and sync
-
-The same app runs in a desktop browser (`npm run web` locally; deployed to GitHub Pages by `.github/workflows/pages.yml`). Phone and browser stay in step through a private file in your own Google Drive. Step-by-step (run locally, go live, iPhone home screen): [docs/setup-guide.md](docs/setup-guide.md). Installed phone builds with sync: [docs/sync-setup.md](docs/sync-setup.md).
-
-EMI reminders are local notifications, so they work in Expo Go without any server. Turn them on under Settings → EMI reminders.
-
-Data lives in `payoff.db` on the device. Nothing is sent anywhere.
+Pages that need an ID take it as a query parameter (`/loan/?id=…`), because a static export has no server to render dynamic paths.
 
 ## Scripts
 
 ```bash
 npm install
-npm test            # engine, service (in-memory SQLite) and screen tests
+npm run dev         # dev server at http://localhost:3000
+npm test            # engine, service (in-memory SQLite) and sync tests (Vitest)
 npm run typecheck   # tsc --noEmit (strict)
-npm run check:deps  # native module versions match Expo SDK 58
-npm run check       # all of the above
-npm start           # Expo dev server
+npm run lint        # ESLint (Next.js rules)
+npm run check       # all three
+npm run build       # static site in out/
+npm run preview     # serve out/ at http://localhost:3000 (add -- --lan to open it from a phone)
 ```
+
+`TEST_DB=sqljs npm test` runs the database tests on sql.js, the engine the app itself uses.
+
+## Configuration
+
+| Variable | Where | What |
+| --- | --- | --- |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `.env.local`, or the `GOOGLE_WEB_CLIENT_ID` Actions variable for deploys | Google OAuth web client ID. Without it the app works but Drive sync is off. |
+| `PAYOFF_BASE_PATH` | build time | Sub-path the site is served from, e.g. `/Payoff` on GitHub Pages. Empty for a domain root. |

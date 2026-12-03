@@ -1,6 +1,6 @@
 name: Deploy web app
 
-# Builds the browser version and publishes it to GitHub Pages:
+# Builds the web app and publishes it to GitHub Pages:
 # https://<owner>.github.io/<repo>/
 on:
   push:
@@ -23,24 +23,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
-      - name: Export web build
-        run: npx expo export --platform web --output-dir dist
+      - name: Build static site
+        run: npm run build
         env:
-          PAYOFF_BASE_URL: /${{ github.event.repository.name }}
+          # The site is served from /<repo>/, not the domain root.
+          PAYOFF_BASE_PATH: /${{ github.event.repository.name }}
           # Settings → Secrets and variables → Actions → Variables. Not secret: it ships in the page.
-          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
-      - name: Point install links at the repo path
-        run: sed -i "s#href=\"/manifest.webmanifest\"#href=\"$BASE/manifest.webmanifest\"#; s#href=\"/apple-touch-icon.png\"#href=\"$BASE/apple-touch-icon.png\"#" dist/index.html
-        env:
-          BASE: /${{ github.event.repository.name }}
-      - name: Single-page app fallback
-        run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      - name: Disable Jekyll
+        run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: out
 
   deploy:
     needs: build
