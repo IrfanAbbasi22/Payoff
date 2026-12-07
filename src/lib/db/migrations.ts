@@ -179,6 +179,44 @@ CREATE TABLE sync_tombstones (
 ALTER TABLE loans ADD COLUMN prior_emis INTEGER CHECK (prior_emis IS NULL OR prior_emis BETWEEN 0 AND 479);
 `,
   },
+  {
+    version: 4,
+    name: 'cashbook',
+    sql: `
+-- Cash book for a business: cycles from one cash count to the next, each with takings and expenses.
+CREATE TABLE businesses (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE cash_cycles (
+  id                     TEXT PRIMARY KEY,
+  business_id            TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  opened_on              TEXT NOT NULL,
+  closed_at              TEXT,
+  opening_override_paise INTEGER,
+  created_at             TEXT NOT NULL,
+  updated_at             TEXT NOT NULL
+);
+CREATE INDEX idx_cycles_business ON cash_cycles(business_id, opened_on);
+
+CREATE TABLE cash_entries (
+  id           TEXT PRIMARY KEY,
+  cycle_id     TEXT NOT NULL REFERENCES cash_cycles(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL CHECK (kind IN ('in','out')),
+  entry_date   TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  label        TEXT,
+  note         TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  CHECK (kind = 'in' OR (label IS NOT NULL AND length(label) BETWEEN 1 AND 40))
+);
+CREATE INDEX idx_entries_cycle ON cash_entries(cycle_id, entry_date);
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */

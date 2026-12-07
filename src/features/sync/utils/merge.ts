@@ -13,7 +13,20 @@ import type { SqlValue } from '@/lib/db/sql';
 export type Row = Record<string, SqlValue>;
 
 /** Synced tables in foreign-key order. Derived tables (installments) are rebuilt after a merge. */
-export const SYNC_TABLES = ['loans', 'emi_payments', 'prepayments', 'balance_adjustments', 'terms_changes', 'loan_activities'] as const;
+export const SYNC_TABLES = [
+  'loans',
+  'emi_payments',
+  'prepayments',
+  'balance_adjustments',
+  'terms_changes',
+  'loan_activities',
+  'businesses',
+  'cash_cycles',
+  'cash_entries',
+] as const;
+
+/** Tables whose rows belong to a loan (loan_id), dropped with it. */
+const LOAN_CHILD_TABLES = ['emi_payments', 'prepayments', 'balance_adjustments', 'terms_changes', 'loan_activities'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export interface Tombstone {
@@ -28,7 +41,8 @@ export interface SyncData {
 }
 
 export function emptySyncData(): SyncData {
-  return { tables: { loans: [], emi_payments: [], prepayments: [], balance_adjustments: [], terms_changes: [], loan_activities: [] }, tombstones: [] };
+  const tables = Object.fromEntries(SYNC_TABLES.map((t) => [t, []])) as unknown as SyncData['tables'];
+  return { tables, tombstones: [] };
 }
 
 const str = (v: SqlValue | undefined): string => (v === null || v === undefined ? '' : String(v));
@@ -74,12 +88,15 @@ export function mergeSyncData(a: SyncData, b: SyncData): SyncData {
     });
   }
 
-  // Children of a deleted loan go with it (the database cascades the same way).
+  // Children of a deleted parent go with it (the database cascades the same way).
   const loanIds = new Set(out.tables.loans.map((r) => str(r.id)));
-  for (const table of SYNC_TABLES) {
-    if (table === 'loans') continue;
+  for (const table of LOAN_CHILD_TABLES) {
     out.tables[table] = out.tables[table].filter((r) => loanIds.has(str(r.loan_id)));
   }
+  const businessIds = new Set(out.tables.businesses.map((r) => str(r.id)));
+  out.tables.cash_cycles = out.tables.cash_cycles.filter((r) => businessIds.has(str(r.business_id)));
+  const cycleIds = new Set(out.tables.cash_cycles.map((r) => str(r.id)));
+  out.tables.cash_entries = out.tables.cash_entries.filter((r) => cycleIds.has(str(r.cycle_id)));
 
   // Two devices can record the same transaction reference. Keep the first one recorded; the other becomes deleted.
   const seen = new Map<string, Row>();

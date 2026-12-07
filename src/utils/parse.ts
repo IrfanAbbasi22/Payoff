@@ -11,6 +11,15 @@ export function parseAmount(text: string): number | null {
   return Number(cleaned);
 }
 
+/** Like parseAmount, but a leading minus ("-493", "−493", "₹ -1,234.50") gives a negative number. */
+export function parseSignedAmount(text: string): number | null {
+  const cleaned = text.replace(/[₹,\s]/g, '').replace(/^[−–]/, '-');
+  const negative = cleaned.startsWith('-');
+  const value = parseAmount(negative ? cleaned.slice(1) : cleaned);
+  if (value === null) return null;
+  return negative ? -value : value;
+}
+
 export function parsePercent(text: string): number | null {
   const cleaned = text.replace(/[%\s]/g, '');
   if (cleaned === '') return null;

@@ -11,6 +11,9 @@ export const BACKUP_TABLES = [
   'balance_adjustments',
   'terms_changes',
   'loan_activities',
+  'businesses',
+  'cash_cycles',
+  'cash_entries',
   'app_settings',
 ] as const;
 
@@ -67,8 +70,11 @@ export async function parseBackup(ctx: ServiceContext, text: string): Promise<Ba
   if (typeof b.schemaVersion !== 'number' || b.schemaVersion > current) {
     throw new ServiceError('VALIDATION', 'This backup was made by a newer version of Payoff. Update the app, then restore.');
   }
+  const tables = b.tables as Record<string, unknown>;
   for (const t of BACKUP_TABLES) {
-    const rows = (b.tables as Record<string, unknown>)[t];
+    // Backups from before a table existed (e.g. the cash book) simply have none of its rows.
+    if (tables[t] === undefined) tables[t] = [];
+    const rows = tables[t];
     if (!Array.isArray(rows) || rows.some((r) => typeof r !== 'object' || r === null || Array.isArray(r))) {
       throw new ServiceError('VALIDATION', `The backup is damaged (table ${t}).`);
     }

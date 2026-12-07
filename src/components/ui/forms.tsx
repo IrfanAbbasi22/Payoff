@@ -67,7 +67,7 @@ export interface TextFieldProps {
   multiline?: boolean;
   autoCapitalize?: 'none' | 'characters' | 'words' | 'sentences';
   autoComplete?: string;
-  type?: 'text' | 'search';
+  type?: 'text' | 'search' | 'time';
 }
 
 export function TextField({ label, value, onChangeText, onBlur, error, hint, prefix, suffix, placeholder, inputMode, multiline, autoCapitalize, autoComplete = 'off', type = 'text' }: TextFieldProps) {

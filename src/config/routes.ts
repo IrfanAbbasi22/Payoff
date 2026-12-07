@@ -32,4 +32,10 @@ export const to = {
   payment: (id: string) => withQuery('/payment/', { id }),
   newPrepayment: (p?: { loanId?: string }) => withQuery('/prepayment/new/', p),
   prepayment: (id: string) => withQuery('/prepayment/', { id }),
+  cashbook: '/cashbook/',
+  newBusiness: '/cashbook/new/',
+  business: (id: string) => withQuery('/cashbook/business/', { id }),
+  cycle: (id: string) => withQuery('/cashbook/cycle/', { id }),
+  newEntry: (p: { cycleId: string; kind: 'in' | 'out' }) => withQuery('/cashbook/entry/new/', p),
+  entry: (id: string) => withQuery('/cashbook/entry/', { id }),
 } as const;

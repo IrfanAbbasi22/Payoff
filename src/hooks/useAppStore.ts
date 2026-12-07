@@ -6,6 +6,8 @@ import type { ISODate } from '@/types/domain';
 import { setDefaultDateFormat } from '@/utils/format';
 import { summarizePortfolio, type PortfolioSummary } from '@/lib/engine/portfolio';
 import { listLoanStates, type LoanState } from '@/features/loans/services/loanService';
+import { listCashbooks } from '@/features/cashbook/services/cashbookService';
+import type { CashbookState, CycleSummary } from '@/types/cashbook';
 import { loadSettings, saveSetting } from '@/features/settings/services/settingsService';
 import { today, type ServiceContext } from '@/lib/serviceContext';
 import { newUuid } from '@/utils/uuid';
@@ -22,6 +24,8 @@ interface AppState {
   asOf: ISODate;
   loans: LoanState[];
   portfolio: PortfolioSummary | null;
+  /** Cash books for businesses, with every cycle worked out. */
+  cashbooks: CashbookState[];
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -39,6 +43,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   asOf: today({ now: clock }),
   loans: [],
   portfolio: null,
+  cashbooks: [],
   settings: DEFAULT_SETTINGS,
 
   init: async () => {
@@ -67,7 +72,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       asOf,
       8,
     );
-    set({ loans, portfolio, asOf });
+    const cashbooks = await listCashbooks(ctx);
+    set({ loans, portfolio, asOf, cashbooks });
   },
 
   reload: async () => {
@@ -121,4 +127,18 @@ export async function mutate<T>(fn: (ctx: ServiceContext) => Promise<T>): Promis
 
 export function useLoanState(id: string | undefined): LoanState | undefined {
   return useAppStore((s) => s.loans.find((l) => l.loan.id === id));
+}
+
+export function useCashbook(businessId: string | undefined): CashbookState | undefined {
+  return useAppStore((s) => s.cashbooks.find((b) => b.business.id === businessId));
+}
+
+/** The cash book and cycle a cycle id belongs to. */
+export function useCycle(cycleId: string | undefined): { book: CashbookState; summary: CycleSummary } | undefined {
+  const books = useAppStore((s) => s.cashbooks);
+  for (const book of books) {
+    const summary = book.cycles.find((c) => c.cycle.id === cycleId);
+    if (summary) return { book, summary };
+  }
+  return undefined;
 }

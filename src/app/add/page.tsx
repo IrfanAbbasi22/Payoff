@@ -6,7 +6,7 @@ import { to } from '@/config/routes';
 import { useNav } from '@/hooks/useNav';
 import { Page } from '@/components/layout/Page';
 import { useAppStore } from '@/hooks/useAppStore';
-import { Card, Divider, Icon, ListRow, type IconName } from '@/components/ui';
+import { Card, Divider, Icon, ListRow, SectionHeader, type IconName } from '@/components/ui';
 
 function Option({ icon, title, body, onClick, disabled }: { icon: IconName; title: string; body: string; onClick: () => void; disabled?: boolean }): ReactNode {
   return (
@@ -28,8 +28,14 @@ function Option({ icon, title, body, onClick, disabled }: { icon: IconName; titl
 export default function AddScreen() {
   const hasActive = useAppStore((s) => s.loans.some((l) => l.loan.status === 'active'));
   const nav = useNav();
+  const cashbooks = useAppStore((s) => s.cashbooks);
   // Replace, so "back" from the chosen form returns to where Add was opened from.
   const go = (path: string) => nav.replace(path);
+  // One business: straight into its current cycle. Several: pick one first. None: create it.
+  const only = cashbooks.length === 1 ? cashbooks[0] : undefined;
+  const goCash = (kind: 'in' | 'out') =>
+    go(only ? to.newEntry({ cycleId: only.current.cycle.id, kind }) : cashbooks.length > 1 ? to.cashbook : to.newBusiness);
+  const cashBody = only ? only.business.name : cashbooks.length > 1 ? 'Choose the business' : 'Create a business first';
   return (
     <Page title="Add" back={to.dashboard}>
       <Card list>
@@ -52,6 +58,12 @@ export default function AddScreen() {
         />
         <Divider />
         <Option icon="calculator" title="Prepayment simulator" body="Compare reducing EMI vs tenure" onClick={() => go(to.simulator)} />
+      </Card>
+      <SectionHeader title="Cash book" />
+      <Card list>
+        <Option icon="add-circle" title="Record takings" body={cashBody} onClick={() => goCash('in')} />
+        <Divider />
+        <Option icon="receipt" title="Record an expense" body={cashBody} onClick={() => goCash('out')} />
       </Card>
     </Page>
   );

@@ -28,7 +28,10 @@ export type ServiceErrorCode =
   | 'DUPLICATE_REFERENCE'
   | 'POSSIBLE_DUPLICATE'
   | 'FUTURE_DATE'
-  | 'HAS_HISTORY';
+  | 'HAS_HISTORY'
+  | 'CYCLE_NOT_OPEN'
+  | 'CYCLE_NOT_LATEST'
+  | 'CYCLE_NOT_EMPTY';
 
 export class ServiceError extends Error {
   constructor(

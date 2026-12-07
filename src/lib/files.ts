@@ -17,6 +17,25 @@ function download(name: string, blob: Blob): void {
 
 const touchDevice = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
+/**
+ * Send text to another app (WhatsApp, Messages…) through the share sheet on
+ * phones; elsewhere, or if sharing is unavailable, copy it to the clipboard.
+ * Resolves 'cancelled' when the person closes the share sheet.
+ */
+export async function shareText(title: string, text: string): Promise<'shared' | 'copied' | 'cancelled'> {
+  if (touchDevice() && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text });
+      return 'shared';
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+      // Share sheet unavailable here: fall back to copying.
+    }
+  }
+  await navigator.clipboard.writeText(text);
+  return 'copied';
+}
+
 export async function saveFile(name: string, content: string, mimeType: string): Promise<void> {
   const blob = new Blob([content], { type: mimeType });
   if (touchDevice() && typeof navigator.canShare === 'function') {
