@@ -29,7 +29,7 @@ export function CashbookCard({ book }: { book: CashbookState }) {
         </Link>
         <div className="two-col" style={{ gap: space.sm }}>
           <Link href={to.newEntry({ cycleId: s.cycle.id, kind: 'in' })} className="btn btn-secondary btn-sm">
-            Add takings
+            Add income
           </Link>
           <Link href={to.newEntry({ cycleId: s.cycle.id, kind: 'out' })} className="btn btn-secondary btn-sm">
             Add expense

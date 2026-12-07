@@ -27,7 +27,7 @@ function EditBusiness({ book, onDone }: { book: CashbookState; onDone: () => voi
     }
   };
   const confirmDelete = () =>
-    Alert.alert(`Delete ${book.business.name}?`, 'Every cycle, takings and expense in this cash book will be permanently removed.', [
+    Alert.alert(`Delete ${book.business.name}?`, 'Every cycle and every income and expense entry in this cash book will be permanently removed.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

@@ -1,6 +1,6 @@
 import type { ISODate, Paise } from './domain';
 
-/** Cash book for a business: cycles of takings ('in') and expenses ('out'), counted from one cash count to the next. */
+/** Cash book for a business: cycles of income ('in') and expenses ('out'), counted from one cash count to the next. */
 export type CashKind = 'in' | 'out';
 
 export interface Business {
@@ -29,7 +29,7 @@ export interface CashEntry {
   kind: CashKind;
   entryDate: ISODate;
   amount: Paise;
-  /** Required for expenses; takings use the note instead. */
+  /** Required for expenses; income uses the note instead. */
   label: string | null;
   note: string | null;
   createdAt: string;
@@ -54,6 +54,6 @@ export interface CashbookState {
   business: Business;
   /** In cycle order, oldest first. */
   cycles: CycleSummary[];
-  /** The latest cycle: the one new takings and expenses go into. */
+  /** The latest cycle: the one new income and expenses go into. */
   current: CycleSummary;
 }
