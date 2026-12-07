@@ -43,9 +43,17 @@ export interface LoanTerms {
   emiRounding: EmiRounding;
   prepayAccrual: PrepayAccrual;
   brokenPeriod: BrokenPeriod;
+  /**
+   * Set when the loan was added part-way through: EMIs paid before Payoff
+   * started tracking it. The stored terms then start at the last paid EMI
+   * (principal = balance owed then, tenure = EMIs left), and this offsets EMI
+   * numbering so it matches the lender's. Null or absent: tracked from the start.
+   */
+  priorEmis?: number | null;
 }
 
 export interface Loan extends LoanTerms {
+  priorEmis: number | null;
   id: LoanId;
   name: string;
   lender: string;
@@ -124,6 +132,8 @@ export interface LoanFacts {
 
 export interface ScheduleRow {
   seq: number;
+  /** EMI number as the lender counts it: seq plus EMIs paid before tracking began. Display only; `seq` is the key. */
+  number: number;
   dueDate: ISODate;
   /** Balance at the start of the EMI cycle. */
   opening: Paise;
@@ -216,6 +226,8 @@ export interface LoanSnapshot {
   /** Latest lender-confirmed balance; values after it are estimates. */
   lastLenderCheckpoint: { date: ISODate; balance: Paise } | null;
   isPaidOff: boolean;
+  /** EMIs paid before tracking began (0 for loans tracked from the start). */
+  priorEmis: number;
   totals: LoanTotals;
   schedule: ScheduleRow[];
   prepaymentEffects: PrepaymentEffect[];

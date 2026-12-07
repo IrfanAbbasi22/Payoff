@@ -128,7 +128,7 @@ export function PaymentForm({ loans, initial, asOf, editingId, submitLabel, onSu
               onChange={pickInstallment}
               options={installments.slice(0, 8).map((x) => ({
                 value: String(x.row.seq),
-                label: `EMI ${x.row.seq}, ${formatDate(x.row.dueDate, 'd MMM')}${x.row.pastDue ? ' (overdue)' : ''}`,
+                label: `EMI ${x.row.number}, ${formatDate(x.row.dueDate, 'd MMM')}${x.row.pastDue ? ' (overdue)' : ''}`,
               }))}
             />
           )}

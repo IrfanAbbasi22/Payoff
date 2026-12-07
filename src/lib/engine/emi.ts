@@ -1,5 +1,5 @@
 import type { BasisPoints, EmiRounding, InterestType, Paise } from '@/types/domain';
-import { asBasisPoints, asPaise, monthlyRate, roundEmi } from './money';
+import { asBasisPoints, asPaise, monthlyRate, roundEmi, roundPaise } from './money';
 
 /**
  * Unrounded reducing-balance EMI in paise:
@@ -12,6 +12,26 @@ export function emiRaw(principal: number, r: number, n: number): number {
   if (r === 0) return principal / n;
   const f = Math.pow(1 + r, n);
   return (principal * r * f) / (f - 1);
+}
+
+/**
+ * Principal owed after the last paid EMI of a loan that is already running,
+ * from what the lender's EMI calendar shows: `remaining` EMIs of `emi`, the
+ * last of which is `lastEmi` (usually smaller after part-payments). It is the
+ * present value of those EMIs at the monthly rate, so replaying it gives the
+ * lender's schedule back:
+ *   P = sum_{k=1..n-1} E / (1+r)^k + L / (1+r)^n
+ */
+export function runningLoanPrincipal(rate: BasisPoints | number, emi: number, remaining: number, lastEmi: number): Paise {
+  if (!Number.isInteger(remaining) || remaining < 1) throw new RangeError(`EMIs left must be a positive integer, got ${remaining}`);
+  const r = monthlyRate(rate);
+  let pv = 0;
+  let discount = 1;
+  for (let k = 1; k <= remaining; k++) {
+    discount /= 1 + r;
+    pv += (k === remaining ? lastEmi : emi) * discount;
+  }
+  return asPaise(roundPaise(pv));
 }
 
 /** Flat-rate EMI: equal share of principal plus interest on the original principal every month. */

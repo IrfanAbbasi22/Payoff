@@ -74,19 +74,24 @@ export async function createLoan(ctx: ServiceContext, input: LoanInput): Promise
         emi: v.emi as never,
         startDate: v.startDate as ISODate,
         firstEmiDate: v.firstEmiDate as ISODate,
+        priorEmis: v.priorEmis ?? null,
         status: 'active',
         closedOn: null,
         closureKind: null,
       },
       timestamp(ctx),
     );
+    const rate = `${(v.annualRate / 100).toFixed(2)}%`;
     await logActivity(ctx, tx, {
       loanId: id,
       kind: 'loan_created',
       occurredOn: v.startDate,
       refTable: 'loans',
       refId: id,
-      summary: `Loan of ${formatINR(v.principal)} at ${(v.annualRate / 100).toFixed(2)}% for ${v.tenureMonths} months`,
+      summary:
+        v.priorEmis != null
+          ? `Added part-way: ${formatINR(v.principal)} left at ${rate} with ${v.tenureMonths} EMIs to go, ${v.priorEmis} of ${v.priorEmis + v.tenureMonths} EMIs already paid`
+          : `Loan of ${formatINR(v.principal)} at ${rate} for ${v.tenureMonths} months`,
     });
     await recalcLoan(ctx, tx, id);
   });
@@ -94,6 +99,7 @@ export async function createLoan(ctx: ServiceContext, input: LoanInput): Promise
 }
 
 const TERM_FIELDS = [
+  'priorEmis',
   'principal',
   'annualRate',
   'interestType',
@@ -123,6 +129,8 @@ export async function updateLoan(ctx: ServiceContext, loanId: string, input: Loa
       emi: v.emi as never,
       startDate: v.startDate as ISODate,
       firstEmiDate: v.firstEmiDate as ISODate,
+      // Whether a loan was added part-way is fixed when it is created; edits keep it.
+      priorEmis: before.priorEmis === null ? null : (v.priorEmis ?? before.priorEmis),
     };
     const changed: Record<string, { from: unknown; to: unknown }> = {};
     for (const key of [...TERM_FIELDS, 'name', 'lender', 'category', 'originalAmount', 'notes'] as const) {

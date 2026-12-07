@@ -30,7 +30,7 @@ export function repaidShare(state: LoanState): number {
 export function LoanCard({ state, asOf }: { state: LoanState; asOf: ISODate }) {
   const { loan, snapshot } = state;
   const next = snapshot.schedule.find((r) => r.status !== 'paid');
-  const paid = snapshot.schedule.filter((r) => r.status === 'paid').length;
+  const paid = snapshot.priorEmis + snapshot.schedule.filter((r) => r.status === 'paid').length;
   return (
     <CardLink href={to.loan(loan.id)} ariaLabel={`${loan.name}, ${formatINR(snapshot.outstanding)} outstanding`}>
       <Stack gap={14}>
@@ -67,10 +67,10 @@ export function LoanCard({ state, asOf }: { state: LoanState; asOf: ISODate }) {
             </Text>
           </Stack>
         </Row>
-        <EmiStrip schedule={snapshot.schedule} />
+        <EmiStrip schedule={snapshot.schedule} prior={snapshot.priorEmis} />
         <Row justify="space-between" gap={12}>
           <Text variant="caption" color="textMuted" numeric>
-            {paid} of {snapshot.schedule.length} EMIs paid
+            {paid} of {snapshot.priorEmis + snapshot.schedule.length} EMIs paid
           </Text>
           {next && loan.status === 'active' ? (
             <Text variant="caption" color={next.pastDue ? 'danger' : 'textMuted'}>

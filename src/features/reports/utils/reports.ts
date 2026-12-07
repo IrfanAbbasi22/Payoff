@@ -204,7 +204,7 @@ export function scheduleCsv(item: ReportLoan): string {
   return toCsv(
     ['EMI #', 'Due date', 'Opening (INR)', 'EMI (INR)', 'Interest (INR)', 'Principal (INR)', 'Prepaid (INR)', 'Adjustment (INR)', 'Closing (INR)', 'Paid (INR)', 'Status'],
     item.snapshot.schedule.map((r) => [
-      r.seq, r.dueDate, rs(r.opening), rs(r.emi), rs(r.interest), rs(r.principal), rs(r.prepaid), rs(r.adjustment), rs(r.closing), rs(r.paidAmount),
+      r.number, r.dueDate, rs(r.opening), rs(r.emi), rs(r.interest), rs(r.principal), rs(r.prepaid), rs(r.adjustment), rs(r.closing), rs(r.paidAmount),
       r.pastDue ? 'overdue' : r.status,
     ]),
   );
@@ -248,7 +248,7 @@ export function reportHtml(items: readonly ReportLoan[], portfolio: PortfolioSum
       ? `<h3>Next EMIs</h3><table><tr><th>#</th><th>Due</th><th class="n">EMI</th><th class="n">Interest</th><th class="n">Principal</th><th>Status</th></tr>${upcoming
           .map(
             (r) =>
-              `<tr><td>${r.seq}</td><td>${e(formatDate(r.dueDate))}</td><td class="n">${money(r.emi)}</td><td class="n">${money(r.interest)}</td><td class="n">${money(r.principal)}</td><td>${r.pastDue ? 'Overdue' : r.status}</td></tr>`,
+              `<tr><td>${r.number}</td><td>${e(formatDate(r.dueDate))}</td><td class="n">${money(r.emi)}</td><td class="n">${money(r.interest)}</td><td class="n">${money(r.principal)}</td><td>${r.pastDue ? 'Overdue' : r.status}</td></tr>`,
           )
           .join('')}</table>`
       : ''

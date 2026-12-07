@@ -185,22 +185,32 @@ export function LegendItem({ color: swatch, label, value, detail }: { color: str
  * Every instalment of a loan as a cell: filled once paid, half for a part
  * payment, red when overdue, a ring for the next one due.
  */
-export function EmiStrip({ schedule, stampIn }: { schedule: readonly ScheduleRow[]; stampIn?: boolean }) {
+export function EmiStrip({ schedule, prior = 0, stampIn }: {
+  schedule: readonly ScheduleRow[];
+  /** EMIs paid before the loan was added to Payoff (a loan added part-way); shown as paid cells first. */
+  prior?: number;
+  stampIn?: boolean;
+}) {
   const next = schedule.find((r) => r.status !== 'paid');
-  const paid = schedule.filter((r) => r.status === 'paid').length;
+  const total = prior + schedule.length;
+  const paid = prior + schedule.filter((r) => r.status === 'paid').length;
   const overdue = schedule.filter((r) => r.status === 'overdue' || (r.status === 'partial' && r.pastDue)).length;
-  const label = `${paid} of ${schedule.length} EMIs paid${overdue ? `, ${overdue} overdue` : ''}`;
-  if (schedule.length > 96) return <ProgressBar value={schedule.length ? paid / schedule.length : 0} label={label} />;
+  const label = `${paid} of ${total} EMIs paid${overdue ? `, ${overdue} overdue` : ''}`;
+  if (total > 96) return <ProgressBar value={total ? paid / total : 0} label={label} />;
+  const stamp = (i: number) => (stampIn ? ({ '--i': i } as CSSProperties) : undefined);
   return (
     <div
-      className={`emi-strip${schedule.length > 30 ? ' dense' : ''}${stampIn ? ' stamp-in' : ''}`}
+      className={`emi-strip${total > 30 ? ' dense' : ''}${stampIn ? ' stamp-in' : ''}`}
       role="img"
       aria-label={label}
-      style={{ '--cols': Math.min(schedule.length, 30) } as CSSProperties}
+      style={{ '--cols': Math.min(total, 30) } as CSSProperties}
     >
+      {Array.from({ length: prior }, (_, i) => (
+        <span key={`prior-${i}`} className="emi-cell paid" style={stamp(i)} />
+      ))}
       {schedule.map((r, i) => {
         const state = r.status === 'pending' ? (r === next ? 'next' : '') : r.status;
-        return <span key={r.seq} className={`emi-cell ${state}`} style={stampIn ? ({ '--i': i } as CSSProperties) : undefined} />;
+        return <span key={r.seq} className={`emi-cell ${state}`} style={stamp(prior + i)} />;
       })}
     </div>
   );

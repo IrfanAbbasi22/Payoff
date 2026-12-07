@@ -29,8 +29,11 @@ export function replayLoan(terms: LoanTerms, facts: LoanFacts, asOf: ISODate, op
   const result = buildSchedule(terms, facts);
   const warnings: EngineWarning[] = [...result.warnings];
 
-  const termsCheck = checkTerms(terms);
-  if (termsCheck.mismatch) {
+  // A loan added part-way has the lender's current EMI and a principal derived from it, so the
+  // EMI is right by construction even when the "terms imply" figure differs (smaller last EMI).
+  const priorEmis = terms.priorEmis ?? 0;
+  const termsCheck = terms.priorEmis == null ? checkTerms(terms) : null;
+  if (termsCheck?.mismatch) {
     warnings.unshift({ code: 'EMI_TERMS_MISMATCH', expectedEmi: termsCheck.expectedEmi, givenEmi: terms.emi });
   }
 
@@ -51,7 +54,7 @@ export function replayLoan(terms: LoanTerms, facts: LoanFacts, asOf: ISODate, op
   const schedule: ScheduleRow[] = result.rows.map((row) => {
     const paid = paidBySeq.get(row.seq) ?? 0;
     if (paid > row.emi) warnings.push({ code: 'INSTALLMENT_OVERPAID', seq: row.seq, excess: asPaise(paid - row.emi) });
-    return toScheduleRow(row, paid, asOf);
+    return toScheduleRow(row, paid, asOf, priorEmis);
   });
 
   // --- outstanding principal as of asOf -----------------------------------
@@ -111,6 +114,7 @@ export function replayLoan(terms: LoanTerms, facts: LoanFacts, asOf: ISODate, op
     upfrontInterest: result.upfrontInterest,
     lastLenderCheckpoint: checkpoint ? { date: checkpoint.date, balance: checkpoint.balance } : null,
     isPaidOff: outstanding === 0 && unpaid.length === 0,
+    priorEmis,
     totals: {
       emiPaid: asPaise(emiPaid),
       prepaid: asPaise(prepaidToDate),
@@ -171,7 +175,7 @@ function attributeSavings(
   return out;
 }
 
-function toScheduleRow(row: ProjectedRow, paid: number, asOf: ISODate): ScheduleRow {
+function toScheduleRow(row: ProjectedRow, paid: number, asOf: ISODate, priorEmis: number): ScheduleRow {
   let status: InstallmentStatus;
   if (paid >= row.emi && (row.emi > 0 || paid > 0 || row.dueDate <= asOf)) status = 'paid';
   else if (paid > 0) status = 'partial';
@@ -179,6 +183,7 @@ function toScheduleRow(row: ProjectedRow, paid: number, asOf: ISODate): Schedule
   else status = 'pending';
   return {
     seq: row.seq,
+    number: row.seq + priorEmis,
     dueDate: row.dueDate,
     opening: row.opening,
     emi: row.emi,

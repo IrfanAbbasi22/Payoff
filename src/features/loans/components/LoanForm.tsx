@@ -4,11 +4,11 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import type { ISODate, Paise } from '@/types/domain';
-import { loanFormSchema, loanFormToInput, type LoanFormValues, type LoanInput } from '../schemas/loanSchemas';
+import { loanFormSchema, loanFormToInput, runningPreview, type LoanFormValues, type LoanInput } from '../schemas/loanSchemas';
 import { toPaise, parseAmount, parseInteger, parsePercent } from '@/utils/parse';
 import { dueDateFor, isValidISODate, parts } from '@/lib/engine/dates';
 import { checkTerms, computeEmi } from '@/lib/engine/emi';
-import { formatDate, formatINR, formatPercentBp } from '@/utils/format';
+import { formatDate, formatINR, formatPercentBp, pluralize } from '@/utils/format';
 import { ServiceError } from '@/lib/serviceContext';
 import {
   Button,
@@ -30,6 +30,7 @@ import {
 export function emptyLoanForm(today: ISODate): LoanFormValues {
   const first = format(addMonths(new Date(...ymd(today)), 1), 'yyyy-MM-dd');
   return {
+    mode: 'new',
     name: '',
     lender: '',
     category: 'personal',
@@ -46,6 +47,8 @@ export function emptyLoanForm(today: ISODate): LoanFormValues {
     prepayAccrual: 'daily',
     brokenPeriod: 'none',
     notes: '',
+    priorEmis: '',
+    lastEmi: '',
   };
 }
 
@@ -54,37 +57,16 @@ function ymd(d: ISODate): [number, number, number] {
   return [p.y, p.m - 1, p.d];
 }
 
-const rupeesText = (paise: number) => String(paise / 100);
-
-export function loanToForm(loan: LoanInput): LoanFormValues {
-  return {
-    name: loan.name,
-    lender: loan.lender,
-    category: loan.category,
-    originalAmount: rupeesText(loan.originalAmount),
-    principal: rupeesText(loan.principal),
-    annualRate: String(loan.annualRate / 100),
-    interestType: loan.interestType,
-    tenureMonths: String(loan.tenureMonths),
-    emi: rupeesText(loan.emi),
-    emiDay: String(loan.emiDay),
-    startDate: loan.startDate,
-    firstEmiDate: loan.firstEmiDate,
-    emiRounding: loan.emiRounding,
-    prepayAccrual: loan.prepayAccrual,
-    brokenPeriod: loan.brokenPeriod,
-    notes: loan.notes ?? '',
-  };
-}
-
 const LENDERS = ['Fibe', 'Navi', 'HDFC Bank', 'ICICI Bank', 'SBI', 'Axis Bank', 'Bajaj Finserv', 'KreditBee', 'MoneyView', 'Kotak'];
 
-export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
+export function LoanForm({ initial, submitLabel, onSubmit, hasHistory, lockMode }: {
   initial: LoanFormValues;
   submitLabel: string;
   onSubmit: (input: LoanInput) => Promise<void>;
   /** Editing a loan with payments: warn that terms changes re-project the schedule. */
   hasHistory?: boolean;
+  /** Editing: whether the loan was added part-way is fixed, so the choice is not offered. */
+  lockMode?: boolean;
 }) {
   const { control, handleSubmit, setValue, setError, getFieldState, formState } = useForm<LoanFormValues>({
     resolver: zodResolver(loanFormSchema),
@@ -95,9 +77,12 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
   const [formError, setFormError] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const v = useWatch({ control }) as LoanFormValues;
+  const running = v.mode === 'running';
+  const preview = useMemo(() => (running ? runningPreview(v) : null), [running, v]);
 
   // Live calculation from what has been typed so far.
   const calc = useMemo(() => {
+    if (v.mode === 'running') return null;
     const principal = parseAmount(v.principal ?? '');
     const rate = parsePercent(v.annualRate ?? '');
     const n = parseInteger(v.tenureMonths ?? '');
@@ -116,7 +101,7 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
     const endDate =
       isValidISODate(v.firstEmiDate ?? '') && emiDay ? dueDateFor(v.firstEmiDate as ISODate, emiDay, n) : null;
     return { expected, check, endDate };
-  }, [v.principal, v.annualRate, v.tenureMonths, v.emi, v.interestType, v.emiRounding, v.firstEmiDate, v.emiDay]);
+  }, [v.mode, v.principal, v.annualRate, v.tenureMonths, v.emi, v.interestType, v.emiRounding, v.firstEmiDate, v.emiDay]);
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
@@ -149,6 +134,31 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
         void submit();
       }}
     >
+      {lockMode ? null : (
+        <Controller
+          control={control}
+          name="mode"
+          render={({ field }) => (
+            <Stack gap={space.sm}>
+              <ChipSelect
+                label="Adding this loan"
+                value={field.value}
+                onChange={field.onChange}
+                options={[
+                  { value: 'new', label: 'From the first EMI' },
+                  { value: 'running', label: 'Already running' },
+                ]}
+              />
+              <Text variant="label" color="textMuted">
+                {field.value === 'running'
+                  ? "Some EMIs are already paid. Enter what your lender's app shows today and Payoff picks up from your next EMI. For reducing-balance loans."
+                  : 'Enter the terms from your loan papers. Payoff builds the whole schedule.'}
+              </Text>
+            </Stack>
+          )}
+        />
+      )}
+
       <SectionHeader title="Loan" />
       <Controller
         control={control}
@@ -192,134 +202,208 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
         )}
       />
 
-      <SectionHeader title="Amounts" />
-      <Controller
-        control={control}
-        name="originalAmount"
-        render={({ field }) => (
-          <MoneyField
-            label="Sanctioned amount"
-            value={field.value}
-            onChangeText={(t) => {
-              field.onChange(t);
-              if (!getFieldState('principal').isDirty) setValue('principal', t);
-            }}
-            onBlur={field.onBlur}
-            error={err('originalAmount')}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="principal"
-        render={({ field }) => (
-          <MoneyField
-            label="Principal the EMI is calculated on"
-            hint="Usually the same as sanctioned. Differs if the lender adds fees or insurance to the loan."
-            value={field.value}
-            onChangeText={(t) => field.onChange(t)}
-            onBlur={field.onBlur}
-            error={err('principal')}
-          />
-        )}
-      />
-      <div className="two-col">
-        <Controller
-          control={control}
-          name="annualRate"
-          render={({ field }) => (
-            <TextField label="Interest rate (p.a.)" suffix="%" inputMode="decimal" placeholder="18" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('annualRate')} />
-          )}
-        />
-        <Controller
-          control={control}
-          name="tenureMonths"
-          render={({ field }) => (
-            <TextField label="Tenure" suffix="months" inputMode="numeric" placeholder="24" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('tenureMonths')} />
-          )}
-        />
-      </div>
-      <Controller
-        control={control}
-        name="interestType"
-        render={({ field }) => (
-          <ChipSelect
-            label="Interest type"
-            value={field.value}
-            onChange={field.onChange}
-            options={[
-              { value: 'reducing', label: 'Reducing balance' },
-              { value: 'flat', label: 'Flat rate' },
-            ]}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="emi"
-        render={({ field }) => (
-          <MoneyField
-            label="Monthly EMI (as per lender)"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={err('emi')}
-            hint={calc ? `Calculated from the terms: ${formatINR(calc.expected)}` : 'Enter principal, rate and tenure to see the calculated EMI'}
-          />
-        )}
-      />
-      {calc && !v.emi ? (
-        <Button title={`Use ${formatINR(calc.expected)}`} variant="secondary" size="sm" style={{ alignSelf: 'flex-start' }} onClick={() => setValue('emi', String(calc.expected / 100), { shouldValidate: true, shouldDirty: true })} />
-      ) : null}
-      {calc?.check?.mismatch ? (
-        <Callout tone="warning" title="Your EMI doesn't match these terms">
-          <Stack gap={space.sm}>
-            <Text variant="label" color="textMuted">
-              {`${formatINR(toPaise(v.principal))} at ${v.annualRate}% for ${v.tenureMonths} months works out to ${formatINR(calc.check.expectedEmi)}. `}
-              {calc.check.installmentsAtGivenEmi
-                ? `At your EMI the loan would close in ${calc.check.installmentsAtGivenEmi} months.`
-                : 'Your EMI does not cover the monthly interest.'}
-              {' This often happens when fees, GST or broken-period interest are involved. Which figure should Payoff trust?'}
-            </Text>
-            <Row wrap gap={space.sm}>
-              <Button
-                title={`Use ${formatINR(calc.check.expectedEmi)}`}
-                size="sm"
-                variant="secondary"
-                onClick={() => setValue('emi', String(calc.check!.expectedEmi / 100), { shouldValidate: true, shouldDirty: true })}
+      {running ? (
+        <>
+          <SectionHeader title={lockMode ? 'Where it stood when added' : 'Where it stands today'} />
+          {lockMode ? (
+            <Callout tone="info">
+              These are the figures from the day you added this loan; EMIs recorded since then are already counted. If your lender now shows different figures, use
+              &ldquo;Lender shows a different balance&rdquo; on the loan page instead of changing them here.
+            </Callout>
+          ) : null}
+          <div className="two-col">
+            <Controller
+              control={control}
+              name="annualRate"
+              render={({ field }) => (
+                <TextField label="Interest rate (p.a.)" suffix="%" inputMode="decimal" placeholder="18" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('annualRate')} />
+              )}
+            />
+            <Controller
+              control={control}
+              name="emi"
+              render={({ field }) => <MoneyField label="Current EMI" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('emi')} />}
+            />
+          </div>
+          <div className="two-col">
+            <Controller
+              control={control}
+              name="priorEmis"
+              render={({ field }) => (
+                <TextField label={lockMode ? 'EMIs paid when added' : 'EMIs paid so far'} inputMode="numeric" placeholder="6" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('priorEmis')} />
+              )}
+            />
+            <Controller
+              control={control}
+              name="tenureMonths"
+              render={({ field }) => (
+                <TextField label="Total EMIs" inputMode="numeric" placeholder="15" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('tenureMonths')} />
+              )}
+            />
+          </div>
+          <Controller
+            control={control}
+            name="lastEmi"
+            render={({ field }) => (
+              <MoneyField
+                label="Last EMI amount (optional)"
+                hint="From your lender's EMI calendar. It's often smaller after part-payments. Leave blank if it's the same as the EMI."
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={err('lastEmi')}
               />
-              {calc.check.impliedRate !== null ? (
-                <Button
-                  title={`Keep my EMI, rate ${formatPercentBp(calc.check.impliedRate)}`}
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setValue('annualRate', String(calc.check!.impliedRate! / 100), { shouldValidate: true, shouldDirty: true })}
-                />
-              ) : null}
-            </Row>
-          </Stack>
-        </Callout>
-      ) : null}
+            )}
+          />
+          <Controller
+            control={control}
+            name="originalAmount"
+            render={({ field }) => (
+              <MoneyField
+                label="Original loan amount (optional)"
+                hint="For your reference. Payoff works from what's left."
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={err('originalAmount')}
+              />
+            )}
+          />
+        </>
+      ) : (
+        <>
+          <SectionHeader title="Amounts" />
+          <Controller
+            control={control}
+            name="originalAmount"
+            render={({ field }) => (
+              <MoneyField
+                label="Sanctioned amount"
+                value={field.value}
+                onChangeText={(t) => {
+                  field.onChange(t);
+                  if (!getFieldState('principal').isDirty) setValue('principal', t);
+                }}
+                onBlur={field.onBlur}
+                error={err('originalAmount')}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="principal"
+            render={({ field }) => (
+              <MoneyField
+                label="Principal the EMI is calculated on"
+                hint="Usually the same as sanctioned. Differs if the lender adds fees or insurance to the loan."
+                value={field.value}
+                onChangeText={(t) => field.onChange(t)}
+                onBlur={field.onBlur}
+                error={err('principal')}
+              />
+            )}
+          />
+          <div className="two-col">
+            <Controller
+              control={control}
+              name="annualRate"
+              render={({ field }) => (
+                <TextField label="Interest rate (p.a.)" suffix="%" inputMode="decimal" placeholder="18" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('annualRate')} />
+              )}
+            />
+            <Controller
+              control={control}
+              name="tenureMonths"
+              render={({ field }) => (
+                <TextField label="Tenure" suffix="months" inputMode="numeric" placeholder="24" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('tenureMonths')} />
+              )}
+            />
+          </div>
+          <Controller
+            control={control}
+            name="interestType"
+            render={({ field }) => (
+              <ChipSelect
+                label="Interest type"
+                value={field.value}
+                onChange={field.onChange}
+                options={[
+                  { value: 'reducing', label: 'Reducing balance' },
+                  { value: 'flat', label: 'Flat rate' },
+                ]}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="emi"
+            render={({ field }) => (
+              <MoneyField
+                label="Monthly EMI (as per lender)"
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={err('emi')}
+                hint={calc ? `Calculated from the terms: ${formatINR(calc.expected)}` : 'Enter principal, rate and tenure to see the calculated EMI'}
+              />
+            )}
+          />
+          {calc && !v.emi ? (
+            <Button title={`Use ${formatINR(calc.expected)}`} variant="secondary" size="sm" style={{ alignSelf: 'flex-start' }} onClick={() => setValue('emi', String(calc.expected / 100), { shouldValidate: true, shouldDirty: true })} />
+          ) : null}
+          {calc?.check?.mismatch ? (
+            <Callout tone="warning" title="Your EMI doesn't match these terms">
+              <Stack gap={space.sm}>
+                <Text variant="label" color="textMuted">
+                  {`${formatINR(toPaise(v.principal))} at ${v.annualRate}% for ${v.tenureMonths} months works out to ${formatINR(calc.check.expectedEmi)}. `}
+                  {calc.check.installmentsAtGivenEmi
+                    ? `At your EMI the loan would close in ${calc.check.installmentsAtGivenEmi} months.`
+                    : 'Your EMI does not cover the monthly interest.'}
+                  {' This often happens when fees, GST or broken-period interest are involved. Which figure should Payoff trust?'}
+                </Text>
+                <Row wrap gap={space.sm}>
+                  <Button
+                    title={`Use ${formatINR(calc.check.expectedEmi)}`}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setValue('emi', String(calc.check!.expectedEmi / 100), { shouldValidate: true, shouldDirty: true })}
+                  />
+                  {calc.check.impliedRate !== null ? (
+                    <Button
+                      title={`Keep my EMI, rate ${formatPercentBp(calc.check.impliedRate)}`}
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setValue('annualRate', String(calc.check!.impliedRate! / 100), { shouldValidate: true, shouldDirty: true })}
+                    />
+                  ) : null}
+                </Row>
+              </Stack>
+            </Callout>
+          ) : null}
+        </>
+      )}
 
       <SectionHeader title="Dates" />
-      <Controller
-        control={control}
-        name="startDate"
-        render={({ field }) => <DateField label="Loan start (disbursal) date" value={field.value} onChange={field.onChange} error={err('startDate')} />}
-      />
+      {running ? null : (
+        <Controller
+          control={control}
+          name="startDate"
+          render={({ field }) => <DateField label="Loan start (disbursal) date" value={field.value} onChange={field.onChange} error={err('startDate')} />}
+        />
+      )}
       <Controller
         control={control}
         name="firstEmiDate"
         render={({ field }) => (
           <DateField
-            label="First EMI date"
+            label={running ? (lockMode ? 'Next EMI date when added' : 'Next EMI date') : 'First EMI date'}
             value={field.value}
             onChange={(d) => {
               field.onChange(d);
               setValue('emiDay', String(parts(d as ISODate).d), { shouldValidate: true });
             }}
             error={err('firstEmiDate')}
-            hint={calc?.endDate ? `Last EMI on ${formatDate(calc.endDate)}` : undefined}
+            hint={!running && calc?.endDate ? `Last EMI on ${formatDate(calc.endDate)}` : undefined}
           />
         )}
       />
@@ -338,6 +422,15 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
           />
         )}
       />
+
+      {running && preview ? (
+        <Callout tone="info" title="Payoff's schedule from here">
+          {preview.regularCount > 0
+            ? `${pluralize(preview.regularCount, 'EMI')} of ${formatINR(preview.emi)}, then ${formatINR(preview.lastEmi)} on ${formatDate(preview.lastDate)}. `
+            : `One EMI of ${formatINR(preview.lastEmi)} on ${formatDate(preview.lastDate)}. `}
+          {`Principal owed after your last EMI: ${formatINR(preview.principal)}. Check these against your lender's app; its total may be a little higher because it adds interest since your last EMI.`}
+        </Callout>
+      ) : null}
 
       <LinkButton onClick={() => setAdvanced((a) => !a)}>{advanced ? 'Hide calculation settings' : 'Calculation settings'}</LinkButton>
       {advanced ? (
@@ -373,22 +466,24 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory }: {
                 />
               )}
             />
-            <Controller
-              control={control}
-              name="brokenPeriod"
-              render={({ field }) => (
-                <ChipSelect
-                  label="Broken-period interest (gap before first EMI)"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={[
-                    { value: 'none', label: 'None' },
-                    { value: 'added_to_first_emi', label: 'Added to first EMI' },
-                    { value: 'paid_upfront', label: 'Deducted upfront' },
-                  ]}
-                />
-              )}
-            />
+            {running ? null : (
+              <Controller
+                control={control}
+                name="brokenPeriod"
+                render={({ field }) => (
+                  <ChipSelect
+                    label="Broken-period interest (gap before first EMI)"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={[
+                      { value: 'none', label: 'None' },
+                      { value: 'added_to_first_emi', label: 'Added to first EMI' },
+                      { value: 'paid_upfront', label: 'Deducted upfront' },
+                    ]}
+                  />
+                )}
+              />
+            )}
           </Stack>
         </Card>
       ) : null}

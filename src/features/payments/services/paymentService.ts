@@ -32,8 +32,8 @@ async function validate(ctx: ServiceContext, input: PaymentInput, opts: RecordPa
     throw new ServiceError(
       'OVERPAYMENT',
       due <= 0
-        ? `EMI #${row.seq} is already fully paid. Record extra money as a prepayment instead.`
-        : `Only ${formatINR(due)} is due on EMI #${row.seq}. Record anything above that as a prepayment.`,
+        ? `EMI #${row.number} is already fully paid. Record extra money as a prepayment instead.`
+        : `Only ${formatINR(due)} is due on EMI #${row.number}. Record anything above that as a prepayment.`,
       { amount: `Max ${formatINR(Math.max(0, due))}` },
     );
   }
@@ -46,7 +46,7 @@ async function validate(ctx: ServiceContext, input: PaymentInput, opts: RecordPa
     }
   }
   if (!opts.allowPossibleDuplicate && others.some((p) => p.paidOn === v.paidOn && p.amount === v.amount)) {
-    throw new ServiceError('POSSIBLE_DUPLICATE', `A payment of ${formatINR(v.amount)} on this date is already recorded for EMI #${row.seq}`);
+    throw new ServiceError('POSSIBLE_DUPLICATE', `A payment of ${formatINR(v.amount)} on this date is already recorded for EMI #${row.number}`);
   }
   return { v, row, due };
 }
@@ -75,8 +75,8 @@ export async function recordPayment(ctx: ServiceContext, input: PaymentInput, op
       refTable: 'emi_payments',
       refId: id,
       summary: full
-        ? `EMI #${row.seq} paid: ${formatINR(v.amount)}`
-        : `Partial payment on EMI #${row.seq}: ${formatINR(v.amount)}, ${formatINR(due - v.amount)} still due`,
+        ? `EMI #${row.number} paid: ${formatINR(v.amount)}`
+        : `Partial payment on EMI #${row.number}: ${formatINR(v.amount)}, ${formatINR(due - v.amount)} still due`,
     });
     await recalcLoan(ctx, tx, v.loanId);
   });
@@ -177,7 +177,7 @@ export async function markPastEmisPaid(
       occurredOn: limit,
       refTable: 'emi_payments',
       refId: null,
-      summary: `${rows.length} past EMI${rows.length === 1 ? '' : 's'} (#${rows[0]!.seq}–#${rows[rows.length - 1]!.seq}) marked paid on their due dates`,
+      summary: `${rows.length} past EMI${rows.length === 1 ? '' : 's'} (#${rows[0]!.number}–#${rows[rows.length - 1]!.number}) marked paid on their due dates`,
     });
     await recalcLoan(ctx, tx, loanId);
   });

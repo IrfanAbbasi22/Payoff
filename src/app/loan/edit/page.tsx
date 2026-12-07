@@ -1,6 +1,7 @@
 'use client';
 
-import { LoanForm, loanToForm } from '@/features/loans/components/LoanForm';
+import { LoanForm } from '@/features/loans/components/LoanForm';
+import { loanToForm } from '@/features/loans/schemas/loanSchemas';
 import { to } from '@/config/routes';
 import { useNav, useParam } from '@/hooks/useNav';
 import { updateLoan } from '@/features/loans/services/loanService';
@@ -26,6 +27,7 @@ export default function EditLoanScreen() {
         key={loan.id}
         initial={loanToForm(loan)}
         submitLabel="Save changes"
+        lockMode
         hasHistory={facts.payments.length > 0 || facts.prepayments.length > 0}
         onSubmit={async (input) => {
           await mutate((ctx) => updateLoan(ctx, loan.id, input));

@@ -104,6 +104,7 @@ describe('portfolio summary', () => {
     closedOn: null,
     closureKind: null,
     notes: null,
+    priorEmis: null,
   });
 
   it('adds up active loans for the dashboard', () => {

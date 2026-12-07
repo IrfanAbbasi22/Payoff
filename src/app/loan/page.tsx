@@ -139,13 +139,13 @@ export default function LoanDetailsScreen() {
         <div className="hero-rows" style={{ gap: 10 }}>
           <Row justify="space-between" gap={space.md}>
             <Text variant="bodyStrong" color="onHero" numeric>
-              {snapshot.schedule.filter((r) => r.status === 'paid').length} of {snapshot.schedule.length} EMIs paid
+              {snapshot.priorEmis + snapshot.schedule.filter((r) => r.status === 'paid').length} of {snapshot.priorEmis + snapshot.schedule.length} EMIs paid
             </Text>
             <Text variant="label" color="onHeroMuted" numeric>
               {snapshot.remainingInstallments > 0 ? `${formatMonths(snapshot.remainingInstallments)} to go` : 'None left'}
             </Text>
           </Row>
-          <EmiStrip schedule={snapshot.schedule} />
+          <EmiStrip schedule={snapshot.schedule} prior={snapshot.priorEmis} />
         </div>
       </section>
       <Card>
@@ -153,8 +153,11 @@ export default function LoanDetailsScreen() {
           <div>
             <KeyValue label="Monthly EMI" value={formatINR(snapshot.currentEmi || loan.emi)} />
             <KeyValue label="Interest rate" value={`${formatPercentBp(loan.annualRate)} ${loan.interestType === 'flat' ? 'flat' : 'reducing'}`} />
-            <KeyValue label="Original loan amount" value={formatINR(loan.originalAmount)} />
-            <KeyValue label="Start date" value={formatDate(loan.startDate)} />
+            {/* A loan added part-way stores its figures from the last EMI before it was added. */}
+            {loan.priorEmis === null || loan.originalAmount !== loan.principal ? (
+              <KeyValue label="Original loan amount" value={formatINR(loan.originalAmount)} />
+            ) : null}
+            <KeyValue label={loan.priorEmis === null ? 'Start date' : 'Tracking from'} value={formatDate(loan.startDate)} />
             <KeyValue label="Estimated end date" value={snapshot.projectedCloseDate ? formatDate(snapshot.projectedCloseDate) : '—'} />
             <KeyValue label="Remaining" value={`${snapshot.remainingInstallments} EMIs (${formatMonths(snapshot.remainingInstallments)})`} />
             <KeyValue label="EMI date" value={`${ordinal(loan.emiDay)} of every month`} />

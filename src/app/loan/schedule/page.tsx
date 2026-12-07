@@ -29,7 +29,7 @@ const LEFT = new Set<ColKey>(['seq', 'due', 'status']);
 function cell(r: ScheduleRow, key: ColKey): string {
   switch (key) {
     case 'seq':
-      return String(r.seq);
+      return String(r.number);
     case 'due':
       return formatDate(r.dueDate);
     case 'opening':

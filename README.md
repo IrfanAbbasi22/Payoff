@@ -6,6 +6,8 @@ It tracks every active loan, the monthly EMIs, partial payments, prepayments (re
 
 Step-by-step setup (run locally, Google sign-in, go live, add to the home screen): [docs/setup-guide.md](docs/setup-guide.md).
 
+Credentials and deploying to GitHub Pages, in brief: [docs/deployment.md](docs/deployment.md).
+
 ## How it works
 
 - **Web app, installable.** A static Next.js export (`output: 'export'`) with a web app manifest and a service worker, so browsers offer **Install** / **Add to Home Screen**. Once loaded it works offline, and it shows a **Reload** banner when a new version is deployed.
@@ -25,6 +27,7 @@ Step-by-step setup (run locally, Google sign-in, go live, add to the home screen
 - **Reduce EMI** keeps the remaining installments and recomputes the EMI. **Reduce tenure** keeps the EMI and recomputes the count.
 - **Interest saved** is computed by replaying the loan without the prepayment, attributed to each prepayment in date order so the parts add up.
 - **Lender balance correction** resets the balance on its date. It is the latest confirmed figure; everything after it is an estimate.
+- **Loans added part-way** ("Already running") start their record at the last paid EMI. You enter the EMIs left, the current EMI and the last EMI from the lender's calendar. The principal owed then is the present value of those EMIs, ΣE/(1+r)^k for k = 1…n−1 plus L/(1+r)^n, so the replay gives the lender's schedule back to the rupee. `prior_emis` keeps the lender's EMI numbering ("EMI 7 of 15"). The EMI-versus-terms check is skipped, because the EMI is the lender's and a smaller last EMI is expected.
 - **Status** is never inferred as paid from a due date. Paid needs recorded payments covering the EMI; partial payments cover interest first.
 - **Dates** are calendar dates (`YYYY-MM-DD`). EMI day 29–31 clamps to month end; broken-period interest uses actual/365 or 366 per day.
 

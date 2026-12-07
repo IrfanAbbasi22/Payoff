@@ -114,7 +114,7 @@ export default function Dashboard() {
         {active.length > 0 ? (
           <div className="hero-rows">
             {active.slice(0, HERO_LOANS).map((l) => {
-              const paid = l.snapshot.schedule.filter((r) => r.status === 'paid').length;
+              const paid = l.snapshot.priorEmis + l.snapshot.schedule.filter((r) => r.status === 'paid').length;
               return (
                 <Link key={l.loan.id} href={to.loan(l.loan.id)} className="hero-row stack" style={{ gap: 8 }}>
                   <Row justify="space-between" gap={space.md}>
@@ -122,10 +122,10 @@ export default function Dashboard() {
                       {l.loan.name}
                     </Text>
                     <Text variant="label" color="onHeroMuted" numeric style={{ flexShrink: 0 }}>
-                      {paid} of {l.snapshot.schedule.length} paid
+                      {paid} of {l.snapshot.priorEmis + l.snapshot.schedule.length} paid
                     </Text>
                   </Row>
-                  <EmiStrip schedule={l.snapshot.schedule} stampIn />
+                  <EmiStrip schedule={l.snapshot.schedule} prior={l.snapshot.priorEmis} stampIn />
                 </Link>
               );
             })}

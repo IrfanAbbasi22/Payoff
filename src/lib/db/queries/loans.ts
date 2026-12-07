@@ -22,6 +22,7 @@ interface LoanRow {
   status: Loan['status'];
   closed_on: string | null;
   closure_kind: Loan['closureKind'];
+  prior_emis: number | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -53,6 +54,7 @@ function toLoan(r: LoanRow): StoredLoan {
     status: r.status,
     closedOn: r.closed_on as Loan['closedOn'],
     closureKind: r.closure_kind,
+    priorEmis: r.prior_emis ?? null,
     notes: r.notes,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -74,8 +76,8 @@ export const loansRepo = {
     await db.run(
       `INSERT INTO loans (id, name, lender, category, original_amount_paise, principal_paise, annual_rate_bp,
          interest_type, tenure_months, emi_paise, emi_day, start_date, first_emi_date, emi_rounding,
-         prepay_accrual, broken_period, status, closed_on, closure_kind, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         prepay_accrual, broken_period, status, closed_on, closure_kind, notes, prior_emis, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         loan.id,
         loan.name,
@@ -97,6 +99,7 @@ export const loansRepo = {
         loan.closedOn,
         loan.closureKind,
         loan.notes,
+        loan.priorEmis ?? null,
         timestamp,
         timestamp,
       ],
@@ -108,7 +111,7 @@ export const loansRepo = {
       `UPDATE loans SET name = ?, lender = ?, category = ?, original_amount_paise = ?, principal_paise = ?,
          annual_rate_bp = ?, interest_type = ?, tenure_months = ?, emi_paise = ?, emi_day = ?, start_date = ?,
          first_emi_date = ?, emi_rounding = ?, prepay_accrual = ?, broken_period = ?, status = ?, closed_on = ?,
-         closure_kind = ?, notes = ?, updated_at = ?
+         closure_kind = ?, notes = ?, prior_emis = ?, updated_at = ?
        WHERE id = ?`,
       [
         loan.name,
@@ -130,6 +133,7 @@ export const loansRepo = {
         loan.closedOn,
         loan.closureKind,
         loan.notes,
+        loan.priorEmis ?? null,
         timestamp,
         loan.id,
       ],

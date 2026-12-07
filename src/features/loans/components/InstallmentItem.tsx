@@ -26,7 +26,7 @@ export function InstallmentItem({ loanId, loanName, row, asOf, showLoan = true }
   const unpaid = row.status !== 'paid';
   const stub = STUB[row.pastDue && unpaid ? 'overdue' : row.status];
   const when = unpaid ? relativeDue(row.dueDate, asOf) : 'Paid';
-  const subtitle = showLoan ? `EMI ${row.seq}, ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when;
+  const subtitle = showLoan ? `EMI ${row.number}, ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when;
   return (
     <Row gap={12} style={{ padding: '10px 0' }}>
       <div
@@ -49,7 +49,7 @@ export function InstallmentItem({ loanId, loanName, row, asOf, showLoan = true }
       <Row gap={10} wrap style={{ flex: 1, minWidth: 0, rowGap: 6 }}>
         <div className="stack" style={{ gap: 2, flex: '1 1 6.5rem', minWidth: 0 }}>
           <Text variant="bodyStrong" numberOfLines={1}>
-            {showLoan ? loanName : `EMI ${row.seq}`}
+            {showLoan ? loanName : `EMI ${row.number}`}
           </Text>
           <Text variant="caption" color={row.pastDue && unpaid ? 'danger' : 'textMuted'}>
             {subtitle}
@@ -64,7 +64,7 @@ export function InstallmentItem({ loanId, loanName, row, asOf, showLoan = true }
             {row.status === 'paid' || row.status === 'partial' ? <StatusBadge status={row.status} pastDue={row.pastDue} /> : null}
           </div>
           {unpaid ? (
-            <Link href={to.newPayment({ loanId, seq: row.seq })} className="btn btn-secondary btn-sm" aria-label={`Record payment for ${loanName} EMI ${row.seq}`}>
+            <Link href={to.newPayment({ loanId, seq: row.seq })} className="btn btn-secondary btn-sm" aria-label={`Record payment for ${loanName} EMI ${row.number}`}>
               Pay
             </Link>
           ) : null}

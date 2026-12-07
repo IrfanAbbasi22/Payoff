@@ -171,6 +171,14 @@ CREATE TABLE sync_tombstones (
 );
 `,
   },
+  {
+    version: 3,
+    name: 'running_loans',
+    sql: `
+-- Loans added part-way through: EMIs paid before Payoff tracked them. NULL = tracked from the start.
+ALTER TABLE loans ADD COLUMN prior_emis INTEGER CHECK (prior_emis IS NULL OR prior_emis BETWEEN 0 AND 479);
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */
