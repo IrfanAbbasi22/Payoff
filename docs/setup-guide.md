@@ -1,19 +1,19 @@
-# Payoff setup guide: computer, GitHub Pages and iPhone
+# Payoff setup guide: computer, GitHub Pages and your phone
 
 This guide gets Payoff running in three places:
 
-1. **On your computer**, for testing, at `http://localhost:8081`.
+1. **On your computer**, for testing, at `http://localhost:3000`.
 2. **Live on the internet**, at `https://irfanabbasi22.github.io/Payoff/`, through GitHub Pages.
-3. **On your iPhone's home screen**, as an app icon that opens the live site full screen.
+3. **On your phone's home screen** (iPhone or Android), as an app icon that opens full screen and works offline.
 
-Google Drive sync keeps the computer and the iPhone in step. Everything here is free.
+Google Drive sync keeps the computer and the phone in step. Everything here is free.
 
 | Part | Time | Needed for |
 | --- | --- | --- |
 | A. Run on your computer | 10 min | Testing before going live |
 | B. Google Cloud setup | 10 min | Google Drive sync |
-| C. Go live on GitHub Pages | 5 min | Using it anywhere, including the iPhone |
-| D. Add to iPhone home screen | 2 min | The iPhone app |
+| C. Go live on GitHub Pages | 5 min | Using it anywhere, including your phone |
+| D. Add to your home screen | 2 min | The phone (or desktop) app |
 | E. Connect sync | 1 min | Same data on every device |
 
 You can do A on its own. B is only needed for sync, so you can go live (C) without it and add sync later.
@@ -24,10 +24,9 @@ You can do A on its own. B is only needed for sync, so you can go live (C) witho
 
 ### A1. Install the tools (one time)
 
-1. **Node.js 22 or newer.**
+1. **Node.js 22.13 or newer.**
    - Download the **LTS** installer from <https://nodejs.org> and run it with the default options.
-   - Payoff needs Node **22.13 or newer**. Node 18 or 20 is too old, and the page will stay blank.
-   - Open a **new** PowerShell window and check the version with `node -v`. It should print `v22.x.x` or higher.
+   - Open a **new** PowerShell window and check the version with `node -v`. It should print `v22.13.0` or higher (`v24.x.x` is fine).
 2. **Git.** Install it from <https://git-scm.com/download/win> with the default options.
 
 ### A2. Get the code and start it
@@ -39,49 +38,53 @@ cd $HOME\Documents
 git clone https://github.com/IrfanAbbasi22/Payoff.git
 cd Payoff
 npm install
-npm run web
+npm run dev
 ```
 
-If you already cloned it earlier, get the latest version instead:
+If you already cloned it earlier, get the latest version instead. The app moved from Expo to Next.js, so clear the old packages once:
 
 ```powershell
 cd $HOME\Documents\Payoff
 git pull
+Remove-Item -Recurse -Force node_modules
 npm install
-npm run web
+npm run dev
 ```
 
-### A3. Wait for the bundle, then open it
+### A3. Open it
 
-`npm run web` starts a local server and opens your browser.
+1. Wait for PowerShell to print `Ready` and a `Local: http://localhost:3000` line.
+2. Open **<http://localhost:3000>**. The first page takes a few seconds to compile. You should see the welcome screen with **Add your first loan**.
 
-1. Watch the PowerShell window. The **first** start can take a minute while it builds the app.
-2. When it's ready, PowerShell shows a line like `Web Bundled 8712ms ... (1465 modules)`.
-3. Open **<http://localhost:8081>**. While the app starts, the page shows "Loading Payoff…". After that you should see the welcome screen with **Add your first loan**.
+While the server is running, code changes reload automatically. To stop it, press `Ctrl+C` in PowerShell.
 
-While the server is running, changes you pull from GitHub reload automatically. To stop it, press `Ctrl+C` in PowerShell.
+`npm run dev` is for development: it doesn't install offline support, so the browser won't offer to install it from here. To try the finished app on your computer, build it and preview it:
 
-### A4. If the page stays blank or stuck on "Loading Payoff…"
+```powershell
+npm run build
+npm run preview
+```
 
-Work down this list. Most blank pages are caused by the first two.
+Then open <http://localhost:3000>. This is exactly what GitHub Pages serves, including **Install** and offline use.
 
-1. **The app is still building.** Wait for the `Web Bundled` line in PowerShell, then reload the page with `Ctrl+Shift+R`.
-2. **Node is too old.** Run `node -v`. If it's below 22.13, install the current LTS from nodejs.org. Then close PowerShell, open a new one, and in the Payoff folder run `Remove-Item -Recurse -Force node_modules` and then `npm install`.
-3. **PowerShell shows a red error.** It names the file and line. Copy it and send it to me.
-4. **The browser console shows an error.** Press `F12`, click the **Console** tab, and reload. Send me a screenshot of any red lines.
-5. **A browser extension is interfering.** Developer extensions (React DevTools, Redux, LocatorJS and similar) can break pages. Open <http://localhost:8081> in an **Incognito** window (`Ctrl+Shift+N`). If it works there, disable the extensions for localhost.
-6. **Old cached build.** Stop the server with `Ctrl+C`, then run `npx expo start --web --clear`.
-7. **"Payoff is already open in another tab".** Only one tab can hold the data at a time. Close the other tab, then reload this one.
+### A4. If something goes wrong
 
-### A5. Optional: try it on your iPhone before going live
+1. **PowerShell shows a red error.** It names the file and line. Copy it and send it to me.
+2. **The browser console shows an error.** Press `F12`, click the **Console** tab, and reload. Send me a screenshot of any red lines.
+3. **"Port 3000 is in use"** or **"You can access the existing server at…"**. Payoff is already running in another PowerShell window. Use the address it prints, or close that window first.
+4. **"Payoff is already open in another tab or window".** Only one tab can hold the data at a time. Close the other tab, then reload this one.
+5. **A browser extension is interfering.** Developer extensions (React DevTools, Redux, LocatorJS and similar) can break pages. Open the page in an **Incognito** window (`Ctrl+Shift+N`). If it works there, disable the extensions for localhost.
+6. **Stale build.** Stop the server with `Ctrl+C`, run `Remove-Item -Recurse -Force .next`, then `npm run dev` again.
+
+### A5. Optional: look at it on your phone before going live
 
 The phone and computer must be on the same Wi-Fi.
 
-1. Find the computer's address by running `ipconfig` in PowerShell. Look for **IPv4 Address**, for example `192.168.1.5`.
-2. In Safari on the iPhone, open `http://192.168.1.5:8081`, using your own address.
+1. Run `npm run build`, then `npm run preview -- --lan`.
+2. PowerShell prints an **On your network** address, for example `http://192.168.1.5:3000/`. Open it in your phone's browser.
 3. If Windows asks whether to allow Node.js on private networks, click **Allow**.
 
-This copy keeps its own data, separate from the live site. Google sign-in doesn't work on this address, so use it only to look around.
+This copy keeps its own data, separate from the live site. Phones only allow Google sign-in, installing and offline use on `https://` sites and `localhost`, so use this address just to look around. The live site (part C) has all of them.
 
 ### A6. Optional: test Google sign-in locally
 
@@ -90,11 +93,11 @@ This needs part B done first.
 1. In the Payoff folder, create a file called `.env.local` with one line:
 
    ```
-   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=1234-abc.apps.googleusercontent.com
+   NEXT_PUBLIC_GOOGLE_CLIENT_ID=1234-abc.apps.googleusercontent.com
    ```
 
-   Use your own client ID from step B5. The file is git-ignored, so it won't be committed.
-2. Restart `npm run web`. **Settings → Sync → Connect Google Drive** now works on `http://localhost:8081`.
+   Use your own client ID from step B6. The file is git-ignored, so it won't be committed. If you have an older `.env.local` with `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, rename that line.
+2. Stop and restart `npm run dev`. **Settings → Google Drive → Connect Google Drive** now works on `http://localhost:3000`.
 
 ---
 
@@ -141,13 +144,13 @@ Leave the app in **Testing** mode. Only the test users you list can sign in, whi
 2. **Application type:** **Web application**. **Name:** `Payoff web`.
 3. Under **Authorized JavaScript origins**, click **Add URI** twice and add:
    - `https://irfanabbasi22.github.io`, with no `/Payoff` and no trailing slash.
-   - `http://localhost:8081`
+   - `http://localhost:3000`
 4. Leave **Authorized redirect URIs** empty, and click **Create**.
 5. Copy the **Client ID**. It looks like `1234-abc.apps.googleusercontent.com`. You need it in step C1.
 
 The client ID isn't a secret, because it ships inside the web page. You don't need the client secret, so leave it alone.
 
-For the iPhone home-screen app, this web client is all you need. The Android and iOS clients in [sync-setup.md](sync-setup.md) are only for installed phone builds.
+**Already made this client for the old version?** Open it and add `http://localhost:3000` to the origins. The old `http://localhost:8081` entry can go. Any Android or iOS clients you made for the old phone builds are no longer used.
 
 ---
 
@@ -160,7 +163,7 @@ Open <https://github.com/IrfanAbbasi22/Payoff> and click **Settings**, the repo'
 2. Open the **Variables** tab (not Secrets) and click **New repository variable**.
 3. **Name:** `GOOGLE_WEB_CLIENT_ID`. **Value:** the client ID from B6. Click **Add variable**.
 
-You can skip this and add it later. The site works without it, but Settings will say sync isn't set up.
+You can skip this and add it later. The site works without it, but Settings will say Google Drive isn't set up.
 
 ### C2. Turn on Pages
 1. In the left menu, click **Pages**.
@@ -172,7 +175,7 @@ You can skip this and add it later. The site works without it, but Settings will
 3. Wait about 3 minutes for both jobs, **build** and **deploy**, to turn green.
 4. Open **<https://irfanabbasi22.github.io/Payoff/>**.
 
-From now on, every merge to `main` redeploys automatically. If you add or change `GOOGLE_WEB_CLIENT_ID` later, run the workflow again by hand (step C3), because the ID is built into the page.
+From now on, every merge to `main` redeploys automatically. Open copies of Payoff notice the new version and show a **Reload** banner. If you add or change `GOOGLE_WEB_CLIENT_ID` later, run the workflow again by hand (step C3), because the ID is built into the page.
 
 **If the deploy fails:**
 - **"Get Pages site failed" or "Not Found":** Pages isn't on yet. Do C2, then re-run the workflow.
@@ -180,18 +183,26 @@ From now on, every merge to `main` redeploys automatically. If you add or change
 
 ---
 
-## D. Add it to your iPhone home screen
+## D. Add it to your home screen
 
-1. Open **Safari** on the iPhone. It has to be Safari, not Chrome.
+### iPhone
+1. Open **Safari** on the iPhone. It has to be Safari.
 2. Go to **https://irfanabbasi22.github.io/Payoff/**.
 3. Tap the **Share** button (the square with an up arrow), scroll down, and tap **Add to Home Screen**.
 4. Leave the name as **Payoff** and tap **Add**.
 
-Payoff now has its own icon and opens full screen without Safari's address bar. It works offline once it has loaded.
-
 The home-screen app keeps its **own** data, separate from Safari. Always open Payoff from the icon. Connecting sync (part E) is what brings your computer's loans onto the phone.
 
-What's different from an installed app: there are **no EMI reminder notifications**. Everything else is the same.
+### Android
+1. Open **Chrome** and go to **https://irfanabbasi22.github.io/Payoff/**.
+2. Tap **Install** when Chrome offers it, or go to **Settings → Install app → Install Payoff** inside Payoff. You can also use Chrome's menu (⋮) → **Add to Home screen**.
+
+### Computer (Chrome or Edge)
+Click the install icon at the right end of the address bar, or **Settings → Install app → Install Payoff** inside Payoff. Payoff then opens in its own window from the Start menu.
+
+Once installed, Payoff opens full screen without the browser's address bar and works offline after the first load.
+
+What's different from the old phone app: there are **no EMI reminder notifications**. The calendar and dashboard still show what's due.
 
 ---
 
@@ -199,19 +210,21 @@ What's different from an installed app: there are **no EMI reminder notification
 
 Do this on each device, starting with the one that already has your loans.
 
-1. Open Payoff and go to **Settings → Sync → Connect Google Drive**.
+1. Open Payoff and go to **Settings → Google Drive → Connect Google Drive**.
 2. Sign in with the Google account you added as a test user in B5.
 3. Google warns "Google hasn't verified this app". That's expected for your own Testing-mode project. Click **Continue**.
 4. Allow access to Payoff's own app data.
 
-After the first connect, Payoff merges what's on the device with what's in Drive. Nothing is overwritten. It then syncs:
-- when the app opens or comes back to the front,
-- a few seconds after each change,
-- when you tap **Sync now**.
+### How sync behaves
 
-On the web, Google sign-in lasts about an hour. After that, automatic sync pauses until you tap **Sync now**, which signs in again with one tap.
-
-Full sync details: [sync-setup.md → How sync behaves](sync-setup.md#how-sync-behaves).
+- **When it runs:** when Payoff opens, when you come back to it, a few seconds after every change, and when you tap the sync status at the top of the Dashboard, Loans, Calendar or Payments page (or **Sync now** in Settings).
+- **Merging:** each device keeps its own full copy. The first connect merges what's on the device with what's in Drive; nothing is overwritten.
+- **Conflicts:** if the same record is edited on two devices before they sync, the later edit wins. New payments, prepayments and loans from both sides are always kept. Deletes carry over to the other device.
+- **Duplicates:** if both devices recorded a payment with the same transaction reference, the first one recorded is kept.
+- **Not synced:** settings like the theme and number formats stay per device.
+- **Sign-in:** Google sign-in on the web lasts about an hour. After that, automatic syncs pause and the status shows **Tap to sync** (or **Not saved · Sync** if there are changes waiting). One tap signs in again. Changes made meanwhile are kept on the device and sent at the next sync.
+- **Offline:** everything works offline. Changes are saved on the device and sent to Drive when you're back online.
+- **Updates:** if another device has a newer version of Payoff, this one asks you to update before syncing. Reload Payoff, or tap **Reload** on the update banner.
 
 ---
 
@@ -219,7 +232,8 @@ Full sync details: [sync-setup.md → How sync behaves](sync-setup.md#how-sync-b
 
 | I want to… | Do this |
 | --- | --- |
-| Start it locally | `cd $HOME\Documents\Payoff`, then `npm run web`, then open <http://localhost:8081> |
+| Start it locally | `cd $HOME\Documents\Payoff`, then `npm run dev`, then open <http://localhost:3000> |
+| Try the finished build locally | `npm run build`, then `npm run preview` |
 | Get the latest code | `git pull`, then `npm install` |
 | Redeploy the live site | Merge to `main`, or **Actions → Deploy web app → Run workflow** |
 | Back up by hand | **Settings → Back up now** saves a JSON file |
