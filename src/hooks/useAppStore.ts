@@ -10,6 +10,8 @@ import { listCashbooks } from '@/features/cashbook/services/cashbookService';
 import type { CashbookState, CycleSummary } from '@/types/cashbook';
 import { listSavings } from '@/features/savings/services/savingsService';
 import type { SavingsState } from '@/types/savings';
+import { listDues } from '@/features/dues/services/duesService';
+import type { DuesState } from '@/types/dues';
 import { loadSettings, saveSetting } from '@/features/settings/services/settingsService';
 import { today, type ServiceContext } from '@/lib/serviceContext';
 import { newUuid } from '@/utils/uuid';
@@ -30,6 +32,8 @@ interface AppState {
   cashbooks: CashbookState[];
   /** Money kept in places, by person, with totals worked out. */
   savings: SavingsState;
+  /** Money owed to the user and by the user, worked out as of today. */
+  dues: DuesState;
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -49,6 +53,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   portfolio: null,
   cashbooks: [],
   savings: { people: [], places: [], entries: [], summary: { total: 0, byPerson: [], byPlace: [] } },
+  dues: {
+    dues: [],
+    payments: [],
+    changes: [],
+    summary: { toMe: { total: 0, left: 0, items: [] }, byMe: { total: 0, left: 0, items: [] }, settled: [] },
+  },
   settings: DEFAULT_SETTINGS,
 
   init: async () => {
@@ -79,7 +89,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     );
     const cashbooks = await listCashbooks(ctx);
     const savings = await listSavings(ctx);
-    set({ loans, portfolio, asOf, cashbooks, savings });
+    const dues = await listDues(ctx);
+    set({ loans, portfolio, asOf, cashbooks, savings, dues });
   },
 
   reload: async () => {

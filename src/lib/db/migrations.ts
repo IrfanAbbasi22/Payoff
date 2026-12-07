@@ -253,6 +253,58 @@ CREATE INDEX idx_money_place ON money_entries(place_id, entry_date);
 CREATE INDEX idx_money_move ON money_entries(move_id) WHERE move_id IS NOT NULL;
 `,
   },
+  {
+    version: 6,
+    name: 'dues',
+    sql: `
+-- Dues: informal money owed to the user (EMIs or one go) or by the user (one go).
+CREATE TABLE dues (
+  id             TEXT PRIMARY KEY,
+  direction      TEXT NOT NULL CHECK (direction IN ('to_me','by_me')),
+  kind           TEXT NOT NULL CHECK (kind IN ('instalments','one_time')),
+  person_name    TEXT NOT NULL CHECK (length(person_name) BETWEEN 1 AND 40),
+  title          TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 60),
+  started_on     TEXT NOT NULL,
+  amount_paise   INTEGER CHECK (amount_paise IS NULL OR amount_paise > 0),
+  due_on         TEXT,
+  emi_paise      INTEGER CHECK (emi_paise IS NULL OR emi_paise > 0),
+  first_due      TEXT,
+  last_due       TEXT,
+  prior_received INTEGER NOT NULL DEFAULT 0 CHECK (prior_received BETWEEN 0 AND 479),
+  sources_json   TEXT,
+  settled_on     TEXT,
+  settle_note    TEXT,
+  notes          TEXT,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  CHECK (kind = 'one_time' OR direction = 'to_me'),
+  CHECK (kind <> 'one_time' OR (amount_paise IS NOT NULL AND due_on IS NOT NULL)),
+  CHECK (kind <> 'instalments' OR (emi_paise IS NOT NULL AND first_due IS NOT NULL AND last_due IS NOT NULL))
+);
+
+CREATE TABLE due_payments (
+  id           TEXT PRIMARY KEY,
+  due_id       TEXT NOT NULL REFERENCES dues(id) ON DELETE CASCADE,
+  paid_on      TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  note         TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX idx_due_payments ON due_payments(due_id, paid_on);
+
+CREATE TABLE due_date_changes (
+  id         TEXT PRIMARY KEY,
+  due_id     TEXT NOT NULL REFERENCES dues(id) ON DELETE CASCADE,
+  from_date  TEXT NOT NULL,
+  to_date    TEXT NOT NULL,
+  reason     TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_due_date_changes ON due_date_changes(due_id, created_at);
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */

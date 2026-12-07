@@ -24,6 +24,7 @@ const TOOLS: { href: string; label: string; icon: IconName }[] = [
   { href: to.simulator, label: 'Prepayment simulator', icon: 'calculator' },
   { href: to.cashbook, label: 'Cash book', icon: 'receipt' },
   { href: to.savings, label: 'Savings', icon: 'wallet' },
+  { href: to.dues, label: 'Dues', icon: 'swap-vertical' },
 ];
 
 const strip = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
@@ -37,6 +38,7 @@ const SECTIONS: { path: string; tab: string }[] = [
   { path: '/simulator', tab: to.dashboard },
   { path: '/cashbook', tab: to.dashboard },
   { path: '/savings', tab: to.dashboard },
+  { path: '/dues', tab: to.dashboard },
 ];
 const inside = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 /** Forms take the whole screen, so there's no tab to tap away from unsaved input. */

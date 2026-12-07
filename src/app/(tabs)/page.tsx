@@ -7,6 +7,7 @@ import { DriveConnectCard } from '@/features/sync/components/DriveConnectCard';
 import { InstallmentItem } from '@/features/loans/components/InstallmentItem';
 import { CashbookCard } from '@/features/cashbook/components/CashbookCard';
 import { SavingsCard } from '@/features/savings/components/SavingsCard';
+import { DuesCard } from '@/features/dues/components/DuesCard';
 import { formatINR, formatMonth, pluralize } from '@/utils/format';
 import { to } from '@/config/routes';
 import { Page } from '@/components/layout/Page';
@@ -44,6 +45,8 @@ export default function Dashboard() {
   const asOf = useAppStore((s) => s.asOf);
   const cashbooks = useAppStore((s) => s.cashbooks);
   const savings = useAppStore((s) => s.savings);
+  const dues = useAppStore((s) => s.dues);
+  const hasOpenDues = dues.summary.toMe.items.length + dues.summary.byMe.items.length > 0;
 
   const active = useMemo(() => loans.filter((l) => l.loan.status === 'active'), [loans]);
   const totals = useMemo(
@@ -66,6 +69,7 @@ export default function Dashboard() {
           <CashbookCard key={b.business.id} book={b} />
         ))}
         {savings.entries.length > 0 ? <SavingsCard savings={savings} /> : null}
+        {hasOpenDues ? <DuesCard dues={dues} /> : null}
         <EmptyState
           icon="logo"
           title="Start with your first loan"
@@ -164,6 +168,7 @@ export default function Dashboard() {
         <CashbookCard key={b.business.id} book={b} />
       ))}
       {savings.entries.length > 0 ? <SavingsCard savings={savings} /> : null}
+      {hasOpenDues ? <DuesCard dues={dues} /> : null}
 
       {/* This month */}
       <SectionHeader title={`EMIs in ${formatMonth(asOf)}`} action="Calendar" href={to.calendar} />

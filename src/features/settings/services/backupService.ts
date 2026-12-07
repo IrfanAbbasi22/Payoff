@@ -17,6 +17,9 @@ export const BACKUP_TABLES = [
   'people',
   'places',
   'money_entries',
+  'dues',
+  'due_payments',
+  'due_date_changes',
   'app_settings',
 ] as const;
 

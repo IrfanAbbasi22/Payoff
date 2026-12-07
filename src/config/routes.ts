@@ -43,4 +43,10 @@ export const to = {
   place: (id: string) => withQuery('/savings/place/', { id }),
   newMoney: (p: { kind: 'in' | 'out' | 'move'; personId?: string; placeId?: string }) => withQuery('/savings/entry/new/', p),
   money: (id: string) => withQuery('/savings/entry/', { id }),
+  dues: '/dues/',
+  newDue: (p: { direction: 'to_me' | 'by_me' }) => withQuery('/dues/new/', p),
+  editDue: (id: string) => withQuery('/dues/edit/', { id }),
+  due: (id: string) => withQuery('/dues/item/', { id }),
+  newDuePayment: (p: { dueId: string }) => withQuery('/dues/payment/new/', p),
+  duePayment: (id: string) => withQuery('/dues/payment/', { id }),
 } as const;

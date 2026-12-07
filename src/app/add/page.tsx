@@ -73,6 +73,14 @@ export default function AddScreen() {
         <Divider />
         <Option icon="swap-vertical" title="Move" body="From one place or person to another" onClick={() => go(to.newMoney({ kind: 'move' }))} />
       </Card>
+      <SectionHeader title="Dues" />
+      <Card list>
+        <Option icon="add-circle" title="Someone owes me" body="Lent money or bought something for them" onClick={() => go(to.newDue({ direction: 'to_me' }))} />
+        <Divider />
+        <Option icon="flag" title="I owe someone" body="Money to pay back in one go" onClick={() => go(to.newDue({ direction: 'by_me' }))} />
+        <Divider />
+        <Option icon="checkmark-circle" title="Record money received or paid" body="Pick the due on the next screen" onClick={() => go(to.dues)} />
+      </Card>
     </Page>
   );
 }

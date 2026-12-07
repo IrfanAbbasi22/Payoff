@@ -33,7 +33,8 @@ export type ServiceErrorCode =
   | 'CYCLE_NOT_LATEST'
   | 'CYCLE_NOT_EMPTY'
   | 'NOT_ENOUGH'
-  | 'PLACE_IN_USE';
+  | 'PLACE_IN_USE'
+  | 'DUE_SETTLED';
 
 export class ServiceError extends Error {
   constructor(

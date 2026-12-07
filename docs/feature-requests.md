@@ -5,8 +5,8 @@ Requested on 7 December 2026. Each feature has the request as it was described, 
 | # | Feature | Status |
 | --- | --- | --- |
 | 1 | Money kept in different places | **Built** as Savings (design: `superpowers/specs/2026-12-07-savings-design.md`) |
-| 2 | Things bought for others, paid back in instalments | Not started |
-| 3 | Money lent from more than one source | Not started |
+| 2 | Things bought for others, paid back in instalments | **Built** in Dues (design: `superpowers/specs/2026-12-07-dues-design.md`) |
+| 3 | Money lent from more than one source | **Built** in Dues, plus money you owe in one go |
 | 4 | Boutique cash book | **Built** (design: `superpowers/specs/2026-12-07-cashbook-design.md`) |
 | 5 | Loan calculation errors | **Fixed** with the "Already running" loan option (design: `superpowers/specs/2026-12-07-running-loan-design.md`) |
 
