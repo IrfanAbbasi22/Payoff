@@ -23,6 +23,9 @@ export const SYNC_TABLES = [
   'businesses',
   'cash_cycles',
   'cash_entries',
+  'people',
+  'places',
+  'money_entries',
 ] as const;
 
 /** Tables whose rows belong to a loan (loan_id), dropped with it. */
@@ -97,6 +100,13 @@ export function mergeSyncData(a: SyncData, b: SyncData): SyncData {
   out.tables.cash_cycles = out.tables.cash_cycles.filter((r) => businessIds.has(str(r.business_id)));
   const cycleIds = new Set(out.tables.cash_cycles.map((r) => str(r.id)));
   out.tables.cash_entries = out.tables.cash_entries.filter((r) => cycleIds.has(str(r.cycle_id)));
+  const personIds = new Set(out.tables.people.map((r) => str(r.id)));
+  const placeIds = new Set(out.tables.places.map((r) => str(r.id)));
+  const money = out.tables.money_entries.filter((r) => personIds.has(str(r.person_id)) && placeIds.has(str(r.place_id)));
+  // A move is two entries; when one half is gone, the other goes too.
+  const halves = new Map<string, number>();
+  for (const r of money) if (r.move_id) halves.set(str(r.move_id), (halves.get(str(r.move_id)) ?? 0) + 1);
+  out.tables.money_entries = money.filter((r) => !r.move_id || halves.get(str(r.move_id)) === 2);
 
   // Two devices can record the same transaction reference. Keep the first one recorded; the other becomes deleted.
   const seen = new Map<string, Row>();

@@ -38,4 +38,9 @@ export const to = {
   cycle: (id: string) => withQuery('/cashbook/cycle/', { id }),
   newEntry: (p: { cycleId: string; kind: 'in' | 'out' }) => withQuery('/cashbook/entry/new/', p),
   entry: (id: string) => withQuery('/cashbook/entry/', { id }),
+  savings: '/savings/',
+  person: (id: string) => withQuery('/savings/person/', { id }),
+  place: (id: string) => withQuery('/savings/place/', { id }),
+  newMoney: (p: { kind: 'in' | 'out' | 'move'; personId?: string; placeId?: string }) => withQuery('/savings/entry/new/', p),
+  money: (id: string) => withQuery('/savings/entry/', { id }),
 } as const;

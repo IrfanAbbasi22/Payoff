@@ -31,7 +31,9 @@ export type ServiceErrorCode =
   | 'HAS_HISTORY'
   | 'CYCLE_NOT_OPEN'
   | 'CYCLE_NOT_LATEST'
-  | 'CYCLE_NOT_EMPTY';
+  | 'CYCLE_NOT_EMPTY'
+  | 'NOT_ENOUGH'
+  | 'PLACE_IN_USE';
 
 export class ServiceError extends Error {
   constructor(

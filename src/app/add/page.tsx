@@ -65,6 +65,14 @@ export default function AddScreen() {
         <Divider />
         <Option icon="receipt" title="Record an expense" body={cashBody} onClick={() => goCash('out')} />
       </Card>
+      <SectionHeader title="Savings" />
+      <Card list>
+        <Option icon="add-circle" title="Add money" body="Money kept in a place, for you or someone else" onClick={() => go(to.newMoney({ kind: 'in' }))} />
+        <Divider />
+        <Option icon="trending-down" title="Take out" body="Money spent or given back" onClick={() => go(to.newMoney({ kind: 'out' }))} />
+        <Divider />
+        <Option icon="swap-vertical" title="Move" body="From one place or person to another" onClick={() => go(to.newMoney({ kind: 'move' }))} />
+      </Card>
     </Page>
   );
 }

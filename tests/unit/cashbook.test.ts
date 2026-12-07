@@ -83,12 +83,12 @@ describe('cash book calculations', () => {
     expect(summaryText(s1!)).toBe(
       // The user's own WhatsApp layout: *bold* heading, totals, "Expenses" and the balance figure.
       [
-        '*21 Nov - 23 Nov - (23 Nov - 10PM)*',
+        '*21 Nov - 23 Nov 2026 - (23 Nov - 10PM)*',
         '3203 - Previous Balance',
-        '3975 - 21 November',
-        '2000 - 21 November',
-        '2400 - 22 November',
-        '423 - 23 November',
+        '3975 - 21 November 2026',
+        '2000 - 21 November 2026',
+        '2400 - 22 November 2026',
+        '423 - 23 November 2026',
         '*= 12001*',
         '',
         '*Expenses*',
@@ -106,7 +106,7 @@ describe('cash book calculations', () => {
   test('open cycle heading and negative opening', () => {
     const s2 = summarizeCycles([c1, c2], [...e1, ...e2])[1]!;
     const text = summaryText(s2);
-    expect(text.startsWith('*24 Nov - now*\n7300 - 24 November')).toBe(true);
+    expect(text.startsWith('*24 Nov 2026 - now*\n7300 - 24 November 2026')).toBe(true);
     expect(text).toContain('*Expenses*\n493 - Previous Balance\n320 - Other/charges');
     expect(text.endsWith('Available Balance - *5568*')).toBe(true);
     expect(text).not.toContain('Paradise Boutique');
@@ -114,7 +114,12 @@ describe('cash book calculations', () => {
 
   test('count time with minutes', () => {
     const [s] = summarizeCycles([cycle('m', '2026-11-24', { closedAt: new Date(2026, 10, 30, 20, 30).toISOString() })], []);
-    expect(summaryText(s!).split('\n')[0]).toBe('*24 Nov - 30 Nov - (30 Nov - 8:30PM)*');
+    expect(summaryText(s!).split('\n')[0]).toBe('*24 Nov - 30 Nov 2026 - (30 Nov - 8:30PM)*');
+  });
+
+  test('a cycle across the new year carries both years', () => {
+    const [s] = summarizeCycles([cycle('y', '2026-12-29', { closedAt: new Date(2027, 0, 2, 21).toISOString() })], []);
+    expect(summaryText(s!).split('\n')[0]).toBe('*29 Dec 2026 - 2 Jan 2027 - (2 Jan - 9PM)*');
   });
 
   test('notes and paise in the text', () => {

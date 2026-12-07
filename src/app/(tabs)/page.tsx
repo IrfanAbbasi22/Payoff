@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { DriveConnectCard } from '@/features/sync/components/DriveConnectCard';
 import { InstallmentItem } from '@/features/loans/components/InstallmentItem';
 import { CashbookCard } from '@/features/cashbook/components/CashbookCard';
+import { SavingsCard } from '@/features/savings/components/SavingsCard';
 import { formatINR, formatMonth, pluralize } from '@/utils/format';
 import { to } from '@/config/routes';
 import { Page } from '@/components/layout/Page';
@@ -42,6 +43,7 @@ export default function Dashboard() {
   const p = useAppStore((s) => s.portfolio);
   const asOf = useAppStore((s) => s.asOf);
   const cashbooks = useAppStore((s) => s.cashbooks);
+  const savings = useAppStore((s) => s.savings);
 
   const active = useMemo(() => loans.filter((l) => l.loan.status === 'active'), [loans]);
   const totals = useMemo(
@@ -63,6 +65,7 @@ export default function Dashboard() {
         {cashbooks.map((b) => (
           <CashbookCard key={b.business.id} book={b} />
         ))}
+        {savings.entries.length > 0 ? <SavingsCard savings={savings} /> : null}
         <EmptyState
           icon="logo"
           title="Start with your first loan"
@@ -160,6 +163,7 @@ export default function Dashboard() {
       {cashbooks.map((b) => (
         <CashbookCard key={b.business.id} book={b} />
       ))}
+      {savings.entries.length > 0 ? <SavingsCard savings={savings} /> : null}
 
       {/* This month */}
       <SectionHeader title={`EMIs in ${formatMonth(asOf)}`} action="Calendar" href={to.calendar} />

@@ -8,6 +8,8 @@ import { summarizePortfolio, type PortfolioSummary } from '@/lib/engine/portfoli
 import { listLoanStates, type LoanState } from '@/features/loans/services/loanService';
 import { listCashbooks } from '@/features/cashbook/services/cashbookService';
 import type { CashbookState, CycleSummary } from '@/types/cashbook';
+import { listSavings } from '@/features/savings/services/savingsService';
+import type { SavingsState } from '@/types/savings';
 import { loadSettings, saveSetting } from '@/features/settings/services/settingsService';
 import { today, type ServiceContext } from '@/lib/serviceContext';
 import { newUuid } from '@/utils/uuid';
@@ -26,6 +28,8 @@ interface AppState {
   portfolio: PortfolioSummary | null;
   /** Cash books for businesses, with every cycle worked out. */
   cashbooks: CashbookState[];
+  /** Money kept in places, by person, with totals worked out. */
+  savings: SavingsState;
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -44,6 +48,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   loans: [],
   portfolio: null,
   cashbooks: [],
+  savings: { people: [], places: [], entries: [], summary: { total: 0, byPerson: [], byPlace: [] } },
   settings: DEFAULT_SETTINGS,
 
   init: async () => {
@@ -73,7 +78,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       8,
     );
     const cashbooks = await listCashbooks(ctx);
-    set({ loans, portfolio, asOf, cashbooks });
+    const savings = await listSavings(ctx);
+    set({ loans, portfolio, asOf, cashbooks, savings });
   },
 
   reload: async () => {

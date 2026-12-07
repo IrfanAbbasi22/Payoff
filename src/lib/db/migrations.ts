@@ -217,6 +217,42 @@ CREATE TABLE cash_entries (
 CREATE INDEX idx_entries_cycle ON cash_entries(cycle_id, entry_date);
 `,
   },
+  {
+    version: 5,
+    name: 'savings',
+    sql: `
+-- Savings: money kept in shared places, by whose money it is. A move is two entries sharing move_id.
+CREATE TABLE people (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE places (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE money_entries (
+  id           TEXT PRIMARY KEY,
+  person_id    TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  place_id     TEXT NOT NULL REFERENCES places(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL CHECK (kind IN ('in','out')),
+  entry_date   TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  note         TEXT,
+  move_id      TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX idx_money_person ON money_entries(person_id, entry_date);
+CREATE INDEX idx_money_place ON money_entries(place_id, entry_date);
+CREATE INDEX idx_money_move ON money_entries(move_id) WHERE move_id IS NOT NULL;
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */

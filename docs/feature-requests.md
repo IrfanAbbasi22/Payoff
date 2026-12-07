@@ -1,6 +1,14 @@
 # Feature requests
 
-Requested on 7 December 2026. None of these are built yet. Each feature has the request as it was described, then notes and open questions from reviewing it against the app.
+Requested on 7 December 2026. Each feature has the request as it was described, then notes and open questions from reviewing it against the app.
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 1 | Money kept in different places | **Built** as Savings (design: `superpowers/specs/2026-12-07-savings-design.md`) |
+| 2 | Things bought for others, paid back in instalments | Not started |
+| 3 | Money lent from more than one source | Not started |
+| 4 | Boutique cash book | **Built** (design: `superpowers/specs/2026-12-07-cashbook-design.md`) |
+| 5 | Loan calculation errors | **Fixed** with the "Already running" loan option (design: `superpowers/specs/2026-12-07-running-loan-design.md`) |
 
 ## 1. Money kept in different places
 

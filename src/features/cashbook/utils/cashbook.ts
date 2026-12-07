@@ -84,14 +84,19 @@ export function countedAt(s: CycleSummary): string | null {
   return s.cycle.closedAt ? format(new Date(s.cycle.closedAt), 'd MMM h:mm a') : null;
 }
 
-/** "24 Nov - 30 Nov - (30 Nov - 8PM)" once counted, "24 Nov - now" while open: the heading of the user's notes. */
+/**
+ * "24 Nov - 30 Nov 2026 - (30 Nov - 8PM)" once counted, "24 Nov 2026 - now"
+ * while open: the heading of the user's notes. Like cycleRange, the start
+ * carries its own year only when the cycle crosses into a new one.
+ */
 function shareHeading(s: CycleSummary): string {
-  const start = format(localDate(s.cycle.openedOn), 'd MMM');
-  if (!s.cycle.closedAt) return `${start} - now`;
+  const start = localDate(s.cycle.openedOn);
+  if (!s.cycle.closedAt) return `${format(start, 'd MMM yyyy')} - now`;
   const counted = new Date(s.cycle.closedAt);
+  const sameYear = start.getFullYear() === counted.getFullYear();
   const day = format(counted, 'd MMM');
   const time = format(counted, counted.getMinutes() === 0 ? 'ha' : 'h:mma');
-  return `${start} - ${day} - (${day} - ${time})`;
+  return `${format(start, sameYear ? 'd MMM' : 'd MMM yyyy')} - ${format(counted, 'd MMM yyyy')} - (${day} - ${time})`;
 }
 
 /**
@@ -113,7 +118,7 @@ export function summaryText(s: CycleSummary): string {
   }
   for (const e of s.entries) {
     if (e.kind === 'in') {
-      income.push(`${formatPlainRupees(e.amount)} - ${e.note ?? e.label ?? format(localDate(e.entryDate), 'd MMMM')}`);
+      income.push(`${formatPlainRupees(e.amount)} - ${e.note ?? e.label ?? format(localDate(e.entryDate), 'd MMMM yyyy')}`);
     } else {
       expenses.push(`${formatPlainRupees(e.amount)} - ${e.label ?? 'Expense'}${e.note ? ` (${e.note})` : ''}`);
     }
