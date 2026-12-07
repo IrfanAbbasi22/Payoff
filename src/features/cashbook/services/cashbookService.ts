@@ -67,7 +67,7 @@ export async function deleteBusiness(ctx: ServiceContext, id: string): Promise<v
   });
 }
 
-/** Record takings or an expense. Closed cycles accept corrections too; later carried balances follow. */
+/** Record income or an expense. Closed cycles accept corrections too; later carried balances follow. */
 export async function addEntry(ctx: ServiceContext, input: EntryInput): Promise<string> {
   const v = checkEntry(ctx, input);
   await cycleOrThrow(ctx.db, input.cycleId);

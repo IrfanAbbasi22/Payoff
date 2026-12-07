@@ -8,6 +8,8 @@ Step-by-step setup (run locally, Google sign-in, go live, add to the home screen
 
 Credentials and deploying to GitHub Pages, in brief: [docs/deployment.md](docs/deployment.md).
 
+Looking after your data (backups, sync, iPhone, privacy): [docs/handbook.md](docs/handbook.md). Going live checklist: [docs/go-live.md](docs/go-live.md).
+
 ## How it works
 
 - **Web app, installable.** A static Next.js export (`output: 'export'`) with a web app manifest and a service worker, so browsers offer **Install** / **Add to Home Screen**. Once loaded it works offline, and it shows a **Reload** banner when a new version is deployed.

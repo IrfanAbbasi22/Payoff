@@ -24,7 +24,7 @@ export default function NewEntryScreen() {
   }
   const back = found.summary.cycle.id === found.book.current.cycle.id ? to.business(found.book.business.id) : to.cycle(cycleId);
   return (
-    <Page title={kind === 'in' ? 'Add takings' : 'Add expense'} back={back}>
+    <Page title={kind === 'in' ? 'Add income' : 'Add expense'} back={back}>
       <EntryForm
         initial={{ kind, amount: '', entryDate: asOf, label: '', note: '' }}
         labels={topLabels(found.book.cycles)}

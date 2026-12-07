@@ -16,7 +16,7 @@ export default function CashbookListScreen() {
         <EmptyState
           icon="receipt"
           title="Keep a business's cash book"
-          body="Record each day's takings and the expenses. Payoff adds them up, carries the balance from one cash count to the next and shows what's available."
+          body="Record each day's income and expenses. Payoff adds them up, carries the balance from one cash count to the next and shows what's available."
           action={
             <Link href={to.newBusiness} className="btn btn-primary">
               Create a business

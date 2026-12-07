@@ -3,7 +3,6 @@ import { format } from 'date-fns';
 import { parts } from '@/lib/engine/dates';
 import type { CashCycle, CashEntry, CycleSummary } from '@/types/cashbook';
 import type { ISODate } from '@/types/domain';
-import { formatINR } from '@/utils/format';
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -58,9 +57,12 @@ export function topLabels(cycles: readonly CycleSummary[], limit = 8): string[] 
     .map(([label]) => label);
 }
 
-/** Rupees as written in the notes: Indian grouping, no ₹, paise only when non-zero, ASCII minus. */
+/** Rupees as the user writes them on WhatsApp: no ₹, no commas, paise only when non-zero ("17376", "-493", "1234.50"). */
 export function formatPlainRupees(paise: number): string {
-  return formatINR(paise, { symbol: false }).replace('−', '-');
+  const abs = Math.abs(Math.round(paise));
+  const fraction = abs % 100;
+  const decimals = fraction ? `.${String(fraction).padStart(2, '0')}` : '';
+  return `${paise < 0 ? '-' : ''}${Math.floor(abs / 100)}${decimals}`;
 }
 
 const localDate = (d: ISODate) => {
@@ -82,44 +84,49 @@ export function countedAt(s: CycleSummary): string | null {
   return s.cycle.closedAt ? format(new Date(s.cycle.closedAt), 'd MMM h:mm a') : null;
 }
 
-/** "21 Nov – 23 Nov 2026, counted 23 Nov 10:00 PM", or "24 Nov 2026 – now" while open. */
-export function cycleHeading(s: CycleSummary): string {
-  const counted = countedAt(s);
-  return counted ? `${cycleRange(s)}, counted ${counted}` : cycleRange(s);
+/** "24 Nov - 30 Nov - (30 Nov - 8PM)" once counted, "24 Nov - now" while open: the heading of the user's notes. */
+function shareHeading(s: CycleSummary): string {
+  const start = format(localDate(s.cycle.openedOn), 'd MMM');
+  if (!s.cycle.closedAt) return `${start} - now`;
+  const counted = new Date(s.cycle.closedAt);
+  const day = format(counted, 'd MMM');
+  const time = format(counted, counted.getMinutes() === 0 ? 'ha' : 'h:mma');
+  return `${start} - ${day} - (${day} - ${time})`;
 }
 
-/** A cycle as text in the layout of the user's handwritten notes, for sharing on WhatsApp. */
-export function summaryText(businessName: string, s: CycleSummary): string {
-  const takings: string[] = [];
+/**
+ * A cycle as the user writes it on WhatsApp: the cycle date as the only
+ * heading, money received listed straight under it, then expenses. *Stars*
+ * make WhatsApp show the heading, totals, "Expenses" and the balance in bold.
+ */
+export function summaryText(s: CycleSummary): string {
+  const income: string[] = [];
   const expenses: string[] = [];
   let inTotal = s.totalIn;
   let outTotal = s.totalOut;
   if (s.opening > 0) {
-    takings.push(`${formatPlainRupees(s.opening)} - Previous balance`);
+    income.push(`${formatPlainRupees(s.opening)} - Previous Balance`);
     inTotal += s.opening;
   } else if (s.opening < 0) {
-    expenses.push(`${formatPlainRupees(-s.opening)} - Previous balance`);
+    expenses.push(`${formatPlainRupees(-s.opening)} - Previous Balance`);
     outTotal -= s.opening;
   }
   for (const e of s.entries) {
     if (e.kind === 'in') {
-      takings.push(`${formatPlainRupees(e.amount)} - ${e.note ?? e.label ?? format(localDate(e.entryDate), 'd MMMM')}`);
+      income.push(`${formatPlainRupees(e.amount)} - ${e.note ?? e.label ?? format(localDate(e.entryDate), 'd MMMM')}`);
     } else {
       expenses.push(`${formatPlainRupees(e.amount)} - ${e.label ?? 'Expense'}${e.note ? ` (${e.note})` : ''}`);
     }
   }
   return [
-    businessName,
-    cycleHeading(s),
+    `*${shareHeading(s)}*`,
+    ...income,
+    `*= ${formatPlainRupees(inTotal)}*`,
     '',
-    'Takings',
-    ...takings,
-    `= ${formatPlainRupees(inTotal)}`,
-    '',
-    'Expenses',
+    '*Expenses*',
     ...expenses,
-    `= ${formatPlainRupees(outTotal)}`,
+    `*= ${formatPlainRupees(outTotal)}*`,
     '',
-    `Available balance = ${formatPlainRupees(s.available)}`,
+    `Available Balance - *${formatPlainRupees(s.available)}*`,
   ].join('\n');
 }

@@ -42,7 +42,7 @@ export default function EditEntryScreen() {
       { text: 'Delete', style: 'destructive', onPress: () => void mutate((ctx) => deleteEntry(ctx, entry.id)).then(() => nav.back(back)) },
     ]);
   return (
-    <Page title={entry.kind === 'in' ? 'Takings' : 'Expense'} back={back}>
+    <Page title={entry.kind === 'in' ? 'Income' : 'Expense'} back={back}>
       <EntryForm
         key={entry.id}
         initial={{ kind: entry.kind, amount: String(entry.amount / 100), entryDate: entry.entryDate, label: entry.label ?? '', note: entry.note ?? '' }}

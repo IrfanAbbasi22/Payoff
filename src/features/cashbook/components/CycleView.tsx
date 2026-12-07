@@ -145,7 +145,7 @@ function CountCash({ summary, onDone }: { summary: CycleSummary; onDone: () => v
 
 /**
  * One cycle of a cash book, laid out like the handwritten notes: what's
- * available, the opening balance, then takings and expenses with their totals.
+ * available, the opening balance, then income and expenses with their totals.
  */
 export function CycleView({ book, summary }: { book: CashbookState; summary: CycleSummary }) {
   const [editing, setEditing] = useState<'opening' | 'count' | null>(null);
@@ -163,7 +163,7 @@ export function CycleView({ book, summary }: { book: CashbookState; summary: Cyc
   const share = async () => {
     setNotice(null);
     try {
-      const result = await shareText(book.business.name, summaryText(book.business.name, summary));
+      const result = await shareText(book.business.name, summaryText(summary));
       if (result === 'copied') setNotice('Summary copied. Paste it into WhatsApp or anywhere else.');
     } catch {
       setNotice('Could not share or copy the summary on this device.');
@@ -201,7 +201,7 @@ export function CycleView({ book, summary }: { book: CashbookState; summary: Cyc
 
       <Card>
         <KeyValue label={summary.carried ? 'Opening, carried' : 'Opening, set by you'} value={formatINR(summary.opening)} />
-        <KeyValue label="Takings" value={formatINR(summary.totalIn)} />
+        <KeyValue label="Income" value={formatINR(summary.totalIn)} />
         <KeyValue label="Expenses" value={formatINR(summary.totalOut)} />
         <Row gap={space.lg} style={{ paddingTop: 8 }}>
           <LinkButton onClick={() => setEditing(editing === 'opening' ? null : 'opening')}>Change opening</LinkButton>
@@ -215,7 +215,7 @@ export function CycleView({ book, summary }: { book: CashbookState; summary: Cyc
         <Stack gap={space.sm}>
           <div className="two-col" style={{ gap: space.sm }}>
             <Link href={to.newEntry({ cycleId: summary.cycle.id, kind: 'in' })} className="btn btn-primary">
-              Add takings
+              Add income
             </Link>
             <Link href={to.newEntry({ cycleId: summary.cycle.id, kind: 'out' })} className="btn btn-secondary">
               Add expense
@@ -229,7 +229,7 @@ export function CycleView({ book, summary }: { book: CashbookState; summary: Cyc
         </Stack>
       ) : null}
 
-      <EntryList title="Takings" total={summary.totalIn} entries={ins} />
+      <EntryList title="Income" total={summary.totalIn} entries={ins} />
       <EntryList title="Expenses" total={summary.totalOut} entries={outs} />
 
       {canReopen ? (

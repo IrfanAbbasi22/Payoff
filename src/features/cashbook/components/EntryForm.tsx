@@ -17,8 +17,8 @@ export interface EntryFormValues {
 }
 
 /**
- * Takings or an expense. Expenses need a label; the business's most-used
- * labels are offered as quick picks. Takings can carry a note ("UPI").
+ * Income or an expense. Expenses need a label; the business's most-used
+ * labels are offered as quick picks. Income can carry a note ("UPI").
  */
 export function EntryForm({ initial, labels, today, submitLabel, onSubmit, onDelete }: {
   initial: EntryFormValues;
@@ -78,7 +78,7 @@ export function EntryForm({ initial, labels, today, submitLabel, onSubmit, onDel
         value={v.kind}
         onChange={(kind) => set({ kind })}
         options={[
-          { value: 'in', label: 'Takings' },
+          { value: 'in', label: 'Income' },
           { value: 'out', label: 'Expense' },
         ]}
       />

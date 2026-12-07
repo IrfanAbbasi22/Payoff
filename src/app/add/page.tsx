@@ -61,7 +61,7 @@ export default function AddScreen() {
       </Card>
       <SectionHeader title="Cash book" />
       <Card list>
-        <Option icon="add-circle" title="Record takings" body={cashBody} onClick={() => goCash('in')} />
+        <Option icon="add-circle" title="Record income" body={cashBody} onClick={() => goCash('in')} />
         <Divider />
         <Option icon="receipt" title="Record an expense" body={cashBody} onClick={() => goCash('out')} />
       </Card>

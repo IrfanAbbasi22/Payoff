@@ -80,46 +80,50 @@ describe('cash book calculations', () => {
 
   test('summary text matches the notes', () => {
     const [s1] = summarizeCycles([c1, c2], [...e1, ...e2]);
-    expect(summaryText('Paradise Boutique', s1!)).toBe(
+    expect(summaryText(s1!)).toBe(
+      // The user's own WhatsApp layout: *bold* heading, totals, "Expenses" and the balance figure.
       [
-        'Paradise Boutique',
-        '21 Nov – 23 Nov 2026, counted 23 Nov 10:00 PM',
-        '',
-        'Takings',
-        '3,203 - Previous balance',
-        '3,975 - 21 November',
-        '2,000 - 21 November',
-        '2,400 - 22 November',
+        '*21 Nov - 23 Nov - (23 Nov - 10PM)*',
+        '3203 - Previous Balance',
+        '3975 - 21 November',
+        '2000 - 21 November',
+        '2400 - 22 November',
         '423 - 23 November',
-        '= 12,001',
+        '*= 12001*',
         '',
-        'Expenses',
+        '*Expenses*',
         '264 - Other',
-        '7,100 - CC bill',
+        '7100 - CC bill',
         '130 - Nihari',
-        '5,000 - Cash save',
-        '= 12,494',
+        '5000 - Cash save',
+        '*= 12494*',
         '',
-        'Available balance = -493',
+        'Available Balance - *-493*',
       ].join('\n'),
     );
   });
 
   test('open cycle heading and negative opening', () => {
     const s2 = summarizeCycles([c1, c2], [...e1, ...e2])[1]!;
-    const text = summaryText('Paradise Boutique', s2);
-    expect(text.startsWith('Paradise Boutique\n24 Nov 2026 – now')).toBe(true);
-    expect(text).toContain('Expenses\n493 - Previous balance\n320 - Other/charges');
-    expect(text).toContain('Available balance = 5,568');
+    const text = summaryText(s2);
+    expect(text.startsWith('*24 Nov - now*\n7300 - 24 November')).toBe(true);
+    expect(text).toContain('*Expenses*\n493 - Previous Balance\n320 - Other/charges');
+    expect(text.endsWith('Available Balance - *5568*')).toBe(true);
+    expect(text).not.toContain('Paradise Boutique');
+  });
+
+  test('count time with minutes', () => {
+    const [s] = summarizeCycles([cycle('m', '2026-11-24', { closedAt: new Date(2026, 10, 30, 20, 30).toISOString() })], []);
+    expect(summaryText(s!).split('\n')[0]).toBe('*24 Nov - 30 Nov - (30 Nov - 8:30PM)*');
   });
 
   test('notes and paise in the text', () => {
     const c = cycle('p', '2026-12-01');
     const [s] = summarizeCycles([c], [entry('p', 'in', 1234.5, '2026-12-01', null, 'UPI'), entry('p', 'out', 50, '2026-12-01', 'Food', 'tea')]);
-    const text = summaryText('Shop', s!);
-    expect(text).toContain('1,234.50 - UPI');
+    const text = summaryText(s!);
+    expect(text).toContain('1234.50 - UPI');
     expect(text).toContain('50 - Food (tea)');
-    expect(text).not.toContain('Previous balance');
+    expect(text).not.toContain('Previous Balance');
   });
 
   test('topLabels: most used expense labels first, at most eight', () => {
