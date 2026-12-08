@@ -51,7 +51,7 @@ export default function DuesScreen() {
 
   if (dues.dues.length === 0) {
     return (
-      <Page title="Dues" back={to.dashboard}>
+      <Page title="Dues" back={to.more}>
         <EmptyState
           icon="swap-vertical"
           title="Keep track of money owed"
@@ -63,7 +63,7 @@ export default function DuesScreen() {
   }
 
   return (
-    <Page title="Dues" back={to.dashboard}>
+    <Page title="Dues" back={to.more}>
       <section className="hero" aria-label="Money owed">
         <Stack gap={6}>
           <Text variant="label" color="onHeroMuted">

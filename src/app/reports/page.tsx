@@ -22,7 +22,7 @@ export default function ReportsScreen() {
 
   if (loans.length === 0) {
     return (
-      <Page title="Reports" back={to.dashboard}>
+      <Page title="Reports" back={to.more}>
         <EmptyState icon="bar-chart" title="No loans yet" body="Reports appear once you add a loan and record payments." />
       </Page>
     );
@@ -41,7 +41,7 @@ export default function ReportsScreen() {
   const shown = report.months.find((m) => m.month === picked) ?? latest;
 
   return (
-    <Page title="Reports" back={to.dashboard}>
+    <Page title="Reports" back={to.more}>
       <Figures>
         <StatCard label="Total paid" value={formatINR(t.paid, { decimals: 'never' })} hint="EMIs, prepayments and charges" />
         <StatCard label="Outstanding" value={formatINR(t.outstanding, { decimals: 'never' })} />

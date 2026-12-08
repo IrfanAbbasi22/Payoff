@@ -19,6 +19,7 @@ export const to = {
   calendar: '/calendar/',
   payments: '/payments/',
   settings: '/settings/',
+  more: '/more/',
   add: '/add/',
   simulator: '/simulator/',
   reports: '/reports/',

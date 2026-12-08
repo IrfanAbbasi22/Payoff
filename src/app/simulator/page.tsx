@@ -85,7 +85,7 @@ export default function SimulatorScreen() {
   };
 
   return (
-    <Page title="Prepayment simulator" back={to.dashboard}>
+    <Page title="Prepayment simulator" back={to.more}>
       <Callout tone="info">Experiment freely. Nothing here changes your loans.</Callout>
 
       {candidates.length > 0 ? (

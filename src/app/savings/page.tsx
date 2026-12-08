@@ -30,7 +30,7 @@ export default function SavingsScreen() {
 
   if (savings.entries.length === 0) {
     return (
-      <Page title="Savings" back={to.dashboard}>
+      <Page title="Savings" back={to.more}>
         <EmptyState
           icon="wallet"
           title="Know where every rupee is kept"
@@ -47,7 +47,7 @@ export default function SavingsScreen() {
 
   const places = summary.byPlace;
   return (
-    <Page title="Savings" back={to.dashboard}>
+    <Page title="Savings" back={to.more}>
       <section className="hero" aria-label="Savings in total">
         <Stack gap={6}>
           <Amount paise={summary.total} variant="hero" decimals="auto" as="p" />

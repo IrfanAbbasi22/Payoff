@@ -42,8 +42,10 @@ public/
                          its file list and version are filled in after each build)
 src/
   app/                   routes (Next.js App Router)
-    (tabs)/              the five pages with the bottom tab bar: Dashboard (/), loans,
-                         calendar, payments, settings. The group name is not in the URL.
+    (tabs)/              the main pages: Dashboard (/), loans, calendar, payments, more,
+                         settings. The group name is not in the URL. Phones show the first
+                         five as bottom tabs; More lists every other section and Settings
+                         (the list is in components/layout/nav.ts, shared with the sidebar).
     loan/  payment/  prepayment/   record pages and their forms (new, edit, close, …)
     add/  reports/  simulator/
     layout.tsx  not-found.tsx  globals.css  manifest.ts  icon.png  apple-icon.png

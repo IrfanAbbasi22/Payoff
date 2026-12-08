@@ -12,7 +12,7 @@ export default function CashbookListScreen() {
   const books = useAppStore((s) => s.cashbooks);
   if (books.length === 0) {
     return (
-      <Page title="Cash book" back={to.dashboard}>
+      <Page title="Cash book" back={to.more}>
         <EmptyState
           icon="receipt"
           title="Keep a business's cash book"
@@ -27,7 +27,7 @@ export default function CashbookListScreen() {
     );
   }
   return (
-    <Page title="Cash book" back={to.dashboard}>
+    <Page title="Cash book" back={to.more}>
       <Stack gap={space.lg}>
         <Card list>
           {books.map((b, i) => (

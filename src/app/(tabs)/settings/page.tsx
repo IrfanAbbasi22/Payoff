@@ -181,7 +181,7 @@ export default function SettingsScreen() {
     });
 
   return (
-    <Page title="Settings" large>
+    <Page title="Settings" back={to.more}>
       <SectionHeader title="Google Drive" />
       <SyncCard />
 

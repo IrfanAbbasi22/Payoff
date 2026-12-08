@@ -22,7 +22,7 @@ export default function CardsScreen() {
 
   if (cards.length === 0) {
     return (
-      <Page title="Credit cards" back={to.dashboard}>
+      <Page title="Credit cards" back={to.more}>
         <EmptyState
           icon="card"
           title="Keep an eye on your credit cards"
@@ -34,7 +34,7 @@ export default function CardsScreen() {
   }
 
   return (
-    <Page title="Credit cards" back={to.dashboard}>
+    <Page title="Credit cards" back={to.more}>
       <section className="hero" aria-label="Available on your cards">
         <Stack gap={6}>
           <Text variant="label" color="onHeroMuted">

@@ -122,5 +122,5 @@ Available balance: **₹5,461** (not written in the original note).
 2. Is Dad's money in feature 1 something I have to return to him (a debt I owe), or money I'm only keeping safe for him?
 3. Is the ₹35,000 from Dad in feature 3 taken out of the money kept in feature 1?
 4. In cycle 2, is "Previous ₹600" the carry-over from cycle 1? Cycle 1 ended at −₹493.
-5. All five bottom tabs (Dashboard, Loans, Calendar, Payments, Settings) are in use, so the navigation has to change to make room for the new sections.
+5. All five bottom tabs (Dashboard, Loans, Calendar, Payments, Settings) are in use, so the navigation has to change to make room for the new sections. **Decided 8 December 2026:** a More tab replaces Settings in the bottom bar. It lists Cash book, Savings, Dues, Credit cards, Reports, the prepayment simulator and Settings.
 6. Build order. Suggested: boutique cash book first (the examples define it most clearly), then money others owe me (features 2 and 3), then places (feature 1), then the loan calculation fixes once the screenshots arrive.

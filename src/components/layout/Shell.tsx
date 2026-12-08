@@ -6,45 +6,10 @@ import type { ReactNode } from 'react';
 
 import { to } from '@/config/routes';
 import { useNavTracker } from '@/hooks/useNav';
-import { Button, Icon, LogoMark, Text, type IconName } from '@/components/ui';
+import { Button, Icon, LogoMark, Text } from '@/components/ui';
 import { DialogHost } from '@/components/ui/dialog';
 import { applyUpdate, useUpdateStore } from '@/lib/pwa/serviceWorker';
-
-// The pages in app/(tabs). They get the bottom tab bar on phones.
-const TABS: { href: string; label: string; icon: IconName }[] = [
-  { href: to.dashboard, label: 'Dashboard', icon: 'pie-chart' },
-  { href: to.loans, label: 'Loans', icon: 'wallet' },
-  { href: to.calendar, label: 'Calendar', icon: 'calendar' },
-  { href: to.payments, label: 'Payments', icon: 'receipt' },
-  { href: to.settings, label: 'Settings', icon: 'settings' },
-];
-
-const TOOLS: { href: string; label: string; icon: IconName }[] = [
-  { href: to.reports, label: 'Reports', icon: 'bar-chart' },
-  { href: to.simulator, label: 'Prepayment simulator', icon: 'calculator' },
-  { href: to.cashbook, label: 'Cash book', icon: 'receipt' },
-  { href: to.savings, label: 'Savings', icon: 'wallet' },
-  { href: to.dues, label: 'Dues', icon: 'swap-vertical' },
-  { href: to.cards, label: 'Credit cards', icon: 'card' },
-];
-
-const strip = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
-
-/** Record pages keep the tab bar, with the tab they belong to marked. */
-const SECTIONS: { path: string; tab: string }[] = [
-  { path: '/loan', tab: to.loans },
-  { path: '/payment', tab: to.payments },
-  { path: '/prepayment', tab: to.payments },
-  { path: '/reports', tab: to.dashboard },
-  { path: '/simulator', tab: to.dashboard },
-  { path: '/cashbook', tab: to.dashboard },
-  { path: '/savings', tab: to.dashboard },
-  { path: '/dues', tab: to.dashboard },
-  { path: '/cards', tab: to.dashboard },
-];
-const inside = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
-/** Forms take the whole screen, so there's no tab to tap away from unsaved input. */
-const isForm = (path: string) => path === '/add' || /\/(new|edit|close|correct)$/.test(path);
+import { SIDEBAR, TABS, strip, tabFor } from './nav';
 
 function UpdateBanner() {
   const waiting = useUpdateStore((s) => s.waiting);
@@ -63,10 +28,10 @@ function UpdateBanner() {
 export function Shell({ children }: { children: ReactNode }) {
   useNavTracker();
   const pathname = strip(usePathname());
-  const isTab = TABS.some((t) => strip(t.href) === pathname);
   const active = (href: string) => strip(href) === pathname;
-  const section = isTab || isForm(pathname) ? undefined : SECTIONS.find((s) => inside(pathname, s.path))?.tab;
-  const showTabs = isTab || section !== undefined;
+  // The tab marked in the bottom bar: the page itself, or the tab a record page belongs to.
+  const tab = tabFor(pathname);
+  const showTabs = tab !== undefined;
 
   return (
     <div className={`shell${showTabs ? ' has-tabs' : ''}`}>
@@ -80,14 +45,14 @@ export function Shell({ children }: { children: ReactNode }) {
           </span>
           Payoff
         </Link>
-        {TABS.map((t) => (
+        {SIDEBAR.main.map((t) => (
           <Link key={t.href} href={t.href} className="side-link" aria-current={active(t.href) ? 'page' : undefined}>
             <Icon name={t.icon} />
             {t.label}
           </Link>
         ))}
         <div className="sidebar-group">Tools</div>
-        {TOOLS.map((t) => (
+        {SIDEBAR.tools.map((t) => (
           <Link key={t.href} href={t.href} className="side-link" aria-current={active(t.href) ? 'page' : undefined}>
             <Icon name={t.icon} />
             {t.label}
@@ -104,10 +69,10 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link
               key={t.href}
               href={t.href}
-              className={`tab${section === t.href ? ' in-section' : ''}`}
-              aria-current={active(t.href) ? 'page' : section === t.href ? 'true' : undefined}
+              className={`tab${tab === t.href && !active(t.href) ? ' in-section' : ''}`}
+              aria-current={active(t.href) ? 'page' : tab === t.href ? 'true' : undefined}
             >
-              <Icon name={t.icon} size={22} strokeWidth={active(t.href) || section === t.href ? 2.3 : 1.8} />
+              <Icon name={t.icon} size={22} strokeWidth={tab === t.href ? 2.3 : 1.8} />
               <span className="tab-label">{t.label}</span>
             </Link>
           ))}
