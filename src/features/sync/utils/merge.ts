@@ -29,6 +29,7 @@ export const SYNC_TABLES = [
   'dues',
   'due_payments',
   'due_date_changes',
+  'credit_cards',
 ] as const;
 
 /** Tables whose rows belong to a loan (loan_id), dropped with it. */

@@ -12,6 +12,8 @@ import { listSavings } from '@/features/savings/services/savingsService';
 import type { SavingsState } from '@/types/savings';
 import { listDues } from '@/features/dues/services/duesService';
 import type { DuesState } from '@/types/dues';
+import { listCards } from '@/features/cards/services/cardsService';
+import type { CardsState } from '@/types/cards';
 import { loadSettings, saveSetting } from '@/features/settings/services/settingsService';
 import { today, type ServiceContext } from '@/lib/serviceContext';
 import { newUuid } from '@/utils/uuid';
@@ -34,6 +36,8 @@ interface AppState {
   savings: SavingsState;
   /** Money owed to the user and by the user, worked out as of today. */
   dues: DuesState;
+  /** Credit cards, with limit, outstanding and available worked out. */
+  cards: CardsState;
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -59,6 +63,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     changes: [],
     summary: { toMe: { total: 0, left: 0, items: [] }, byMe: { total: 0, left: 0, items: [] }, settled: [] },
   },
+  cards: { cards: [], summary: { limit: 0, outstanding: 0, available: 0, overLimit: 0, items: [] } },
   settings: DEFAULT_SETTINGS,
 
   init: async () => {
@@ -90,7 +95,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const cashbooks = await listCashbooks(ctx);
     const savings = await listSavings(ctx);
     const dues = await listDues(ctx);
-    set({ loans, portfolio, asOf, cashbooks, savings, dues });
+    const cards = await listCards(ctx);
+    set({ loans, portfolio, asOf, cashbooks, savings, dues, cards });
   },
 
   reload: async () => {

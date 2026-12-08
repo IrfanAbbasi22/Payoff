@@ -11,7 +11,7 @@ describe('sql.js adapter (browser build)', () => {
 
     const again = await openSqlJsTestDatabase(memoryStore(store.bytes));
     expect(await again.first<{ value_json: string }>("SELECT value_json FROM app_settings WHERE key = 'theme'")).toEqual({ value_json: '"dark"' });
-    expect((await again.first<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(6);
+    expect((await again.first<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(7);
     again.close();
   });
 

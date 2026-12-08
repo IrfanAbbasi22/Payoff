@@ -29,6 +29,8 @@ export default function AddScreen() {
   const hasActive = useAppStore((s) => s.loans.some((l) => l.loan.status === 'active'));
   const nav = useNav();
   const cashbooks = useAppStore((s) => s.cashbooks);
+  const cards = useAppStore((s) => s.cards.cards);
+  const oneCard = cards.length === 1 ? cards[0] : undefined;
   // Replace, so "back" from the chosen form returns to where Add was opened from.
   const go = (path: string) => nav.replace(path);
   // One business: straight into its current cycle. Several: pick one first. None: create it.
@@ -80,6 +82,18 @@ export default function AddScreen() {
         <Option icon="flag" title="I owe someone" body="Money to pay back in one go" onClick={() => go(to.newDue({ direction: 'by_me' }))} />
         <Divider />
         <Option icon="checkmark-circle" title="Record money received or paid" body="Pick the due on the next screen" onClick={() => go(to.dues)} />
+      </Card>
+      <SectionHeader title="Credit cards" />
+      <Card list>
+        <Option icon="add-circle" title="Add a card" body="Its limit and what you owe on it now" onClick={() => go(to.newCard)} />
+        <Divider />
+        <Option
+          icon="card"
+          title="Update outstanding"
+          body={oneCard ? oneCard.name : cards.length > 1 ? 'Pick the card on the next screen' : 'Add a card first'}
+          onClick={() => go(oneCard ? to.editCard(oneCard.id) : to.cards)}
+          disabled={cards.length === 0}
+        />
       </Card>
     </Page>
   );

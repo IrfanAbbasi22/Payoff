@@ -9,6 +9,7 @@ Requested on 7 December 2026. Each feature has the request as it was described, 
 | 3 | Money lent from more than one source | **Built** in Dues, plus money you owe in one go |
 | 4 | Boutique cash book | **Built** (design: `superpowers/specs/2026-12-07-cashbook-design.md`) |
 | 5 | Loan calculation errors | **Fixed** with the "Already running" loan option (design: `superpowers/specs/2026-12-07-running-loan-design.md`) |
+| 6 | Credit cards: limit, outstanding and available | **Built** (design: `superpowers/specs/2026-12-08-credit-cards-design.md`) |
 
 ## 1. Money kept in different places
 

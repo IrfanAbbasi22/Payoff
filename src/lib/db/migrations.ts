@@ -305,6 +305,23 @@ CREATE TABLE due_date_changes (
 CREATE INDEX idx_due_date_changes ON due_date_changes(due_id, created_at);
 `,
   },
+  {
+    version: 7,
+    name: 'credit_cards',
+    sql: `
+-- Credit cards: each card's limit and the outstanding the user last typed in. Available is worked out.
+CREATE TABLE credit_cards (
+  id                TEXT PRIMARY KEY,
+  name              TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  limit_paise       INTEGER NOT NULL CHECK (limit_paise > 0),
+  outstanding_paise INTEGER NOT NULL DEFAULT 0 CHECK (outstanding_paise >= 0),
+  outstanding_on    TEXT NOT NULL,
+  notes             TEXT,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL
+);
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */

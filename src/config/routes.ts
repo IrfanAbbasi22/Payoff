@@ -49,4 +49,7 @@ export const to = {
   due: (id: string) => withQuery('/dues/item/', { id }),
   newDuePayment: (p: { dueId: string }) => withQuery('/dues/payment/new/', p),
   duePayment: (id: string) => withQuery('/dues/payment/', { id }),
+  cards: '/cards/',
+  newCard: '/cards/new/',
+  editCard: (id: string) => withQuery('/cards/edit/', { id }),
 } as const;

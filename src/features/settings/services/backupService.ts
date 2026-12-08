@@ -20,6 +20,7 @@ export const BACKUP_TABLES = [
   'dues',
   'due_payments',
   'due_date_changes',
+  'credit_cards',
   'app_settings',
 ] as const;
 
