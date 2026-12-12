@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { formatINR } from '@/utils/format';
-import { isoDate, MAX_PAISE, optionalText, paise } from '@/utils/validation';
+import { isoDate, MAX_PAISE, optionalNotes, optionalText, paise } from '@/utils/validation';
 import { MAX_DUE_EMIS } from '../utils/dues';
 import { parts } from '@/lib/engine/dates';
 import type { ISODate } from '@/types/domain';
@@ -15,7 +15,7 @@ export const dueInputSchema = z
     personName: z.string().trim().min(1, 'Enter a name').max(40, 'Keep it under 40 characters'),
     title: z.string().trim().min(1, 'Say what it was for').max(60, 'Keep it under 60 characters'),
     startedOn: isoDate,
-    notes: optionalText(500),
+    notes: optionalNotes(),
     // One go
     amount: money.nullish(),
     dueOn: isoDate.nullish(),

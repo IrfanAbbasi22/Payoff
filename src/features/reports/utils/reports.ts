@@ -2,6 +2,7 @@ import type { ISODate, Loan, LoanFacts, LoanSnapshot, Paise, PaymentMode } from 
 import { monthKey } from '@/lib/engine/dates';
 import type { PortfolioSummary } from '@/lib/engine/portfolio';
 import { formatDate, formatINR, formatMonth, formatPercentBp } from '@/utils/format';
+import { notesToPlainText } from '@/utils/richText';
 
 /** The subset of LoanState that reports need (kept structural so the lib does not depend on services). */
 export interface ReportLoan {
@@ -144,7 +145,7 @@ export function paymentsCsv(items: readonly ReportLoan[]): string {
     for (const p of facts.payments) {
       rows.push({
         date: p.paidOn,
-        cells: [p.paidOn, loan.name, loan.lender, 'EMI', p.installmentSeq, rs(p.amount), rs(p.charges), MODE_LABEL[p.mode], p.reference, p.notes],
+        cells: [p.paidOn, loan.name, loan.lender, 'EMI', p.installmentSeq, rs(p.amount), rs(p.charges), MODE_LABEL[p.mode], p.reference, notesToPlainText(p.notes) || null],
       });
     }
     for (const p of facts.prepayments) {
@@ -160,7 +161,7 @@ export function paymentsCsv(items: readonly ReportLoan[]): string {
           rs(p.fee),
           MODE_LABEL[p.mode],
           p.reference,
-          p.notes,
+          notesToPlainText(p.notes) || null,
         ],
       });
     }

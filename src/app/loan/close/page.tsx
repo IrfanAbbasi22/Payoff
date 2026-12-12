@@ -15,7 +15,7 @@ import { ServiceError } from '@/lib/serviceContext';
 import { type LoanState } from '@/features/loans/services/loanService';
 import { Page } from '@/components/layout/Page';
 import { mutate, useAppStore, useLoanState } from '@/hooks/useAppStore';
-import { Button, Callout, Card, ChipSelect, DateField, EmptyState, KeyValue, MoneyField, Stack, Text, TextField, space } from '@/components/ui';
+import { Button, Callout, Card, ChipSelect, DateField, EmptyState, KeyValue, MoneyField, NotesField, Stack, Text, TextField, space } from '@/components/ui';
 
 type Mode = (typeof PREPAY_MODES)[number]['value'];
 
@@ -134,7 +134,7 @@ function CloseForm({ state }: { state: LoanState }) {
         </Callout>
       ) : null}
 
-      <TextField label="Notes (optional)" placeholder="NOC received, letter reference…" value={notes} onChangeText={setNotes} multiline />
+      <NotesField label="Notes (optional)" placeholder="NOC received, letter reference…" value={notes} onChangeText={setNotes} />
       {error ? <Callout tone="danger">{error}</Callout> : null}
       <Button title="Close loan" onClick={() => void submit()} loading={saving} />
       <Text variant="caption" color="textFaint">

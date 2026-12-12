@@ -22,6 +22,7 @@ import {
   EmptyState,
   KeyValue,
   ListRow,
+  NotesBlock,
   Row,
   SectionHeader,
   Stack,
@@ -140,7 +141,7 @@ export default function DueScreen() {
           <KeyValue label={toMeDir ? 'To be returned by' : 'To pay back by'} value={formatDate(due.dueOn!)} />
         )}
         {due.settleNote ? <KeyValue label="Settled" value={due.settleNote} /> : null}
-        {due.notes ? <KeyValue label="Notes" value={due.notes} /> : null}
+        {due.notes ? <NotesBlock value={due.notes} /> : null}
       </Card>
 
       {done ? (

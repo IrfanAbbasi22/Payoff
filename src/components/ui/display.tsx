@@ -315,10 +315,11 @@ export function ListRow({ title, subtitle, right, onClick, href, left, ariaLabel
   return <div className="list-row">{body}</div>;
 }
 
+/** A label and its value on one line. A long value wraps; the label keeps its width. For notes, use `NotesBlock`. */
 export function KeyValue({ label, value, valueColor }: { label: string; value: ReactNode; valueColor?: ColorKey }) {
   return (
     <div className="kv">
-      <Text variant="label" color="textMuted" style={{ flex: 1 }}>
+      <Text variant="label" color="textMuted" style={{ flex: '1 0 auto', maxWidth: '55%' }}>
         {label}
       </Text>
       {typeof value === 'string' ? (

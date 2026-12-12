@@ -10,7 +10,7 @@ import { formatDate, formatINR, formatMonths } from '@/utils/format';
 import { maxPrepayment, previewPrepayment, type RecordPrepaymentOptions } from '../services/prepaymentService';
 import { ServiceError } from '@/lib/serviceContext';
 import { type LoanState } from '@/features/loans/services/loanService';
-import { Button, Callout, Card, ChipSelect, DateField, MoneyField, SectionHeader, Segmented, Stack, Text, TextField, space, Alert, focusFirstInvalid } from '@/components/ui';
+import { Button, Callout, Card, ChipSelect, DateField, MoneyField, NotesField, SectionHeader, Segmented, Stack, Text, TextField, space, Alert, focusFirstInvalid } from '@/components/ui';
 import { to } from '@/config/routes';
 import { useNav } from '@/hooks/useNav';
 import { ImpactTable } from './ImpactTable';
@@ -234,7 +234,7 @@ export function PrepaymentForm({ state, initial, asOf, editingId, submitLabel, o
       <Controller
         control={control}
         name="notes"
-        render={({ field }) => <TextField label="Notes (optional)" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} multiline />}
+        render={({ field }) => <NotesField label="Notes (optional)" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('notes')} />}
       />
       {formError ? <Callout tone="danger">{formError}</Callout> : null}
       <Button type="submit" title={submitLabel} loading={submitting} disabled={clears} />

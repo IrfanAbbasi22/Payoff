@@ -6,7 +6,7 @@ import { monthlyRate } from '@/lib/engine/money';
 import { buildSchedule } from '@/lib/engine/schedule';
 import type { ISODate, LoanTerms, Paise } from '@/types/domain';
 import { parseAmount, parseInteger, parsePercent, toPaise } from '@/utils/parse';
-import { isoDate, MAX_PAISE, optionalText, paise, rupeeField } from '@/utils/validation';
+import { isoDate, MAX_PAISE, NOTES_MAX, NOTES_TOO_LONG, notesField, optionalNotes, optionalText, paise, rupeeField } from '@/utils/validation';
 
 // ---------------------------------------------------------------------------
 // Service inputs (amounts in paise, rates in basis points)
@@ -29,7 +29,7 @@ export const loanInputSchema = z
     emiRounding: z.enum(['rupee', 'paise']),
     prepayAccrual: z.enum(['daily', 'next_cycle']),
     brokenPeriod: z.enum(['none', 'added_to_first_emi', 'paid_upfront']),
-    notes: z.string().trim().max(500).nullable(),
+    notes: z.string().trim().max(NOTES_MAX, NOTES_TOO_LONG).nullable(),
     /** EMIs paid before tracking began, for a loan added part-way. Absent or null: tracked from the start. */
     priorEmis: z.number().int().min(0, 'Cannot be negative').max(479).nullish(),
   })
@@ -89,7 +89,7 @@ export const closureInputSchema = z.object({
   fee: paise.max(MAX_PAISE),
   mode: z.enum(['upi', 'bank_transfer', 'cash', 'other']),
   reference: optionalText(80),
-  notes: optionalText(500),
+  notes: optionalNotes(),
 });
 
 export type ClosureInput = z.input<typeof closureInputSchema>;
@@ -131,7 +131,7 @@ export const loanFormSchema = z
     emiRounding: z.enum(['rupee', 'paise']),
     prepayAccrual: z.enum(['daily', 'next_cycle']),
     brokenPeriod: z.enum(['none', 'added_to_first_emi', 'paid_upfront']),
-    notes: z.string().max(500),
+    notes: notesField(),
     priorEmis: z.string(),
     lastEmi: z.string(),
   })

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { toPaise } from '@/utils/parse';
-import { isoDate, MAX_PAISE, optionalText, paise, rupeeField } from '@/utils/validation';
+import { isoDate, MAX_PAISE, notesField, optionalNotes, optionalText, paise, rupeeField } from '@/utils/validation';
 
 /** Service input for a prepayment (amounts in paise). */
 export const prepaymentInputSchema = z.object({
@@ -12,7 +12,7 @@ export const prepaymentInputSchema = z.object({
   strategy: z.enum(['reduce_emi', 'reduce_tenure']),
   mode: z.enum(['upi', 'bank_transfer', 'cash', 'other']),
   reference: optionalText(80),
-  notes: optionalText(500),
+  notes: optionalNotes(),
 });
 
 export type PrepaymentInput = z.input<typeof prepaymentInputSchema>;
@@ -26,7 +26,7 @@ export const prepaymentFormSchema = z.object({
   strategy: z.enum(['reduce_emi', 'reduce_tenure']),
   mode: z.enum(['upi', 'bank_transfer', 'cash', 'other']),
   reference: z.string().max(80),
-  notes: z.string().max(500),
+  notes: notesField(),
 });
 
 export type PrepaymentFormValues = z.infer<typeof prepaymentFormSchema>;

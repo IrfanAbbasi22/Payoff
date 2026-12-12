@@ -8,6 +8,7 @@ import { addMonthsClamped } from '@/lib/engine/dates';
 import { PAYMENT_MODES } from '@/features/payments/components/PaymentForm';
 import { PREPAY_MODES } from '@/features/prepayments/components/PrepaymentForm';
 import { formatDate, formatINR, formatMonth } from '@/utils/format';
+import { notesToPlainText } from '@/utils/richText';
 import { to } from '@/config/routes';
 import { Page } from '@/components/layout/Page';
 import { useAppStore } from '@/hooks/useAppStore';
@@ -112,7 +113,7 @@ export default function PaymentsScreen() {
     if (kind === 'prepayment' && it.type !== 'prepayment') return false;
     if (kind === 'charges' && it.charges === 0) return false;
     if (q) {
-      const hay = [it.title, it.reference ?? '', it.notes ?? '', String(it.amount / 100), it.mode].join(' ').toLowerCase();
+      const hay = [it.title, it.reference ?? '', notesToPlainText(it.notes), String(it.amount / 100), it.mode].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

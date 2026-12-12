@@ -9,7 +9,7 @@ import { parseAmount } from '@/utils/parse';
 import { ServiceError } from '@/lib/serviceContext';
 import { type LoanState } from '@/features/loans/services/loanService';
 import { type RecordPaymentOptions } from '../services/paymentService';
-import { Button, Callout, ChipSelect, DateField, MoneyField, SectionHeader, Stack, Text, TextField, space, Alert, focusFirstInvalid } from '@/components/ui';
+import { Button, Callout, ChipSelect, DateField, MoneyField, NotesField, SectionHeader, Stack, Text, TextField, space, Alert, focusFirstInvalid } from '@/components/ui';
 
 export const PAYMENT_MODES = [
   { value: 'auto_debit', label: 'Auto-debit' },
@@ -197,7 +197,7 @@ export function PaymentForm({ loans, initial, asOf, editingId, submitLabel, onSu
       <Controller
         control={control}
         name="notes"
-        render={({ field }) => <TextField label="Notes (optional)" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} multiline />}
+        render={({ field }) => <NotesField label="Notes (optional)" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('notes')} />}
       />
       {formError ? <Callout tone="danger">{formError}</Callout> : null}
       <Button type="submit" title={submitLabel} loading={submitting} disabled={!loan || installments.length === 0} />

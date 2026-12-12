@@ -22,6 +22,7 @@ import {
   Stack,
   LinkButton,
   Text,
+  NotesField,
   TextField,
   space,
   focusFirstInvalid,
@@ -492,7 +493,7 @@ export function LoanForm({ initial, submitLabel, onSubmit, hasHistory, lockMode 
         control={control}
         name="notes"
         render={({ field }) => (
-          <TextField label="Notes (optional)" placeholder="Loan account number, agreement details…" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} multiline />
+          <NotesField label="Notes (optional)" placeholder="Loan account number, agreement details…" value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err('notes')} />
         )}
       />
 

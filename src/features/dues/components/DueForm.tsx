@@ -8,7 +8,7 @@ import type { ISODate } from '@/types/domain';
 import type { Due, DueDirection, DueKind } from '@/types/dues';
 import { formatINR, pluralize } from '@/utils/format';
 import { parseAmount, parseInteger } from '@/utils/parse';
-import { Button, Callout, ChipSelect, DateField, MoneyField, Row, SectionHeader, Stack, TextField, space } from '@/components/ui';
+import { Button, Callout, ChipSelect, DateField, MoneyField, NotesField, Row, SectionHeader, Stack, TextField, space } from '@/components/ui';
 import type { DueInput } from '../schemas/duesSchemas';
 import { instalmentDates } from '../utils/dues';
 
@@ -31,7 +31,7 @@ export interface DueFormValues {
 }
 
 /** Fields that show their own error message under the input. */
-const SHOWN_FIELDS = new Set(['personName', 'title', 'startedOn', 'emi', 'firstDue', 'lastDue', 'priorReceived', 'amount', 'dueOn']);
+const SHOWN_FIELDS = new Set(['personName', 'title', 'startedOn', 'emi', 'firstDue', 'lastDue', 'priorReceived', 'amount', 'dueOn', 'notes']);
 
 const rupees = (paise: number | null) => (paise === null ? '' : String(paise / 100));
 const monthAfter = (date: string) => (isValidISODate(date) ? addMonthsClamped(date as ISODate, 1, parts(date as ISODate).d) : '');
@@ -240,7 +240,7 @@ export function DueForm({ initial, names, lockDirection, submitLabel, onSubmit }
         </>
       )}
 
-      <TextField label="Notes (optional)" value={v.notes} onChangeText={(notes) => set({ notes })} multiline autoCapitalize="sentences" />
+      <NotesField label="Notes (optional)" placeholder="What was agreed, who paid what…" value={v.notes} onChangeText={(notes) => set({ notes })} error={errors.notes} />
       {formError ? <Callout tone="danger">{formError}</Callout> : null}
       <Button type="submit" title={submitLabel} loading={saving} />
     </form>

@@ -10,7 +10,7 @@ import { useNav, useParam } from '@/hooks/useNav';
 import { deletePrepayment, updatePrepayment } from '@/features/prepayments/services/prepaymentService';
 import { HeaderAction, Page } from '@/components/layout/Page';
 import { mutate, useAppStore } from '@/hooks/useAppStore';
-import { Alert, Button, Card, Divider, EmptyState, KeyValue, Text, space } from '@/components/ui';
+import { Alert, Button, Card, Divider, EmptyState, KeyValue, NotesBlock, Text, space } from '@/components/ui';
 
 export default function PrepaymentDetailScreen() {
   const id = useParam('id');
@@ -91,7 +91,7 @@ export default function PrepaymentDetailScreen() {
         <KeyValue label="Charges" value={p.fee ? formatINR(p.fee) : '—'} />
         <KeyValue label="Paid via" value={PREPAY_MODES.find((m) => m.value === p.mode)?.label ?? p.mode} />
         <KeyValue label="Reference" value={p.reference ?? '—'} />
-        {p.notes ? <KeyValue label="Notes" value={p.notes} /> : null}
+        {p.notes ? <NotesBlock value={p.notes} /> : null}
       </Card>
       <Link href={to.loan(state.loan.id)} className="btn btn-secondary">
         Open loan

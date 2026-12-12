@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { toPaise } from '@/utils/parse';
-import { isoDate, MAX_PAISE, paise, rupeeField } from '@/utils/validation';
+import { isoDate, MAX_PAISE, notesField, optionalNotes, paise, rupeeField } from '@/utils/validation';
 
 /** Service input for an EMI payment (amounts in paise). */
 export const paymentInputSchema = z.object({
@@ -17,12 +17,7 @@ export const paymentInputSchema = z.object({
     .max(80)
     .nullable()
     .transform((s) => (s ? s : null)),
-  notes: z
-    .string()
-    .trim()
-    .max(500)
-    .nullable()
-    .transform((s) => (s ? s : null)),
+  notes: optionalNotes(),
 });
 
 export type PaymentInput = z.input<typeof paymentInputSchema>;
@@ -36,7 +31,7 @@ export const paymentFormSchema = z.object({
   charges: rupeeField('charges', { allowZero: true }).or(z.literal('')),
   mode: z.enum(['auto_debit', 'upi', 'bank_transfer', 'cash', 'other']),
   reference: z.string().max(80),
-  notes: z.string().max(500),
+  notes: notesField(),
 });
 
 export type PaymentFormValues = z.infer<typeof paymentFormSchema>;

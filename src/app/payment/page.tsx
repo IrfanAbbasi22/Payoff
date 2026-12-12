@@ -10,7 +10,7 @@ import { useNav, useParam } from '@/hooks/useNav';
 import { deletePayment, updatePayment } from '@/features/payments/services/paymentService';
 import { HeaderAction, Page } from '@/components/layout/Page';
 import { mutate, useAppStore } from '@/hooks/useAppStore';
-import { Alert, Button, Card, EmptyState, KeyValue, StatusBadge, Text, space } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, KeyValue, NotesBlock, StatusBadge, Text, space } from '@/components/ui';
 
 export default function PaymentDetailScreen() {
   const id = useParam('id');
@@ -77,7 +77,7 @@ export default function PaymentDetailScreen() {
         <KeyValue label="Paid via" value={PAYMENT_MODES.find((m) => m.value === payment.mode)?.label ?? payment.mode} />
         <KeyValue label="Charges" value={payment.charges ? formatINR(payment.charges) : '—'} />
         <KeyValue label="Reference" value={payment.reference ?? '—'} />
-        {payment.notes ? <KeyValue label="Notes" value={payment.notes} /> : null}
+        {payment.notes ? <NotesBlock value={payment.notes} /> : null}
       </Card>
       <Link href={to.loan(state.loan.id)} className="btn btn-secondary">
         Open loan

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ServiceError } from '@/lib/serviceContext';
 import type { CreditCard } from '@/types/cards';
 import { parseAmount } from '@/utils/parse';
-import { Button, Callout, MoneyField, Stack, Text, TextField, space } from '@/components/ui';
+import { Button, Callout, MoneyField, NotesField, Stack, Text, TextField, space } from '@/components/ui';
 import type { CardInput } from '../schemas/cardsSchemas';
 import { availableLine } from '../utils/cards';
 
@@ -87,7 +87,7 @@ export function CardForm({ initial, submitLabel, onSubmit }: { initial: CardForm
           </Text>
         ) : null}
       </Stack>
-      <TextField label="Notes (optional)" value={v.notes} onChangeText={(notes) => set({ notes })} error={errors.notes} multiline autoCapitalize="sentences" />
+      <NotesField label="Notes (optional)" value={v.notes} onChangeText={(notes) => set({ notes })} error={errors.notes} />
       {formError ? <Callout tone="danger">{formError}</Callout> : null}
       <Button type="submit" title={submitLabel} loading={saving} />
     </form>
