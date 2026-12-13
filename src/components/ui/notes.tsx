@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
+import { findLinks, shortUrl } from '@/utils/links';
 import { noteBlocks, parseNotes, readNotesDom, serializeNotes, type Span } from '@/utils/richText';
 import { Icon, type IconName } from './icons';
 import { Text } from './primitives';
@@ -335,10 +336,41 @@ export function NotesField({ label, value, onChangeText, onBlur, placeholder, er
   );
 }
 
-function spansOf(spans: readonly Span[]): ReactNode {
+/**
+ * How addresses in a read view are drawn: links that open in a new tab, or (inside
+ * something that is itself a link, like a tile) the link look only, shortened.
+ */
+export type LinkMode = 'open' | 'look';
+
+function withLinks(text: string, links: LinkMode): ReactNode {
+  const found = findLinks(text);
+  if (found.length === 0) return text;
+  const out: ReactNode[] = [];
+  let at = 0;
+  found.forEach((l, i) => {
+    if (l.start > at) out.push(text.slice(at, l.start));
+    const shown = text.slice(l.start, l.end);
+    out.push(
+      links === 'open' ? (
+        <a key={i} className="note-link" href={l.href} target="_blank" rel="noopener noreferrer">
+          {shown}
+        </a>
+      ) : (
+        <span key={i} className="note-link">
+          {shortUrl(shown)}
+        </span>
+      ),
+    );
+    at = l.end;
+  });
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
+function spansOf(spans: readonly Span[], links: LinkMode): ReactNode {
   if (!spans.some((s) => s.text)) return <br />;
   return spans.map((s, i) => {
-    let node: ReactNode = s.text;
+    let node: ReactNode = withLinks(s.text, links);
     if (s.strike) node = <s>{node}</s>;
     if (s.italic) node = <em>{node}</em>;
     if (s.bold) node = <strong>{node}</strong>;
@@ -346,23 +378,23 @@ function spansOf(spans: readonly Span[]): ReactNode {
   });
 }
 
-/** A stored note, drawn with its formatting. */
-export function NotesText({ value }: { value: string }) {
+/** A stored note, drawn with its formatting; web addresses become links. */
+export function NotesText({ value, links = 'open' }: { value: string; links?: LinkMode }) {
   return (
     <div className="rich">
       {noteBlocks(parseNotes(value)).map((block, i) =>
         block.kind === 'p' ? (
-          <div key={i}>{spansOf(block.spans)}</div>
+          <div key={i}>{spansOf(block.spans, links)}</div>
         ) : block.kind === 'ul' ? (
           <ul key={i}>
             {block.items.map((item, j) => (
-              <li key={j}>{spansOf(item)}</li>
+              <li key={j}>{spansOf(item, links)}</li>
             ))}
           </ul>
         ) : (
           <ol key={i} start={block.start}>
             {block.items.map((item, j) => (
-              <li key={j}>{spansOf(item)}</li>
+              <li key={j}>{spansOf(item, links)}</li>
             ))}
           </ol>
         ),

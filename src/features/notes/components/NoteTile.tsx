@@ -34,7 +34,7 @@ export function NoteTile({ note }: { note: StickyNote }) {
             {title}
           </Text>
         ) : null}
-        {isBlankNote(note.body) ? null : <NotesText value={note.body} />}
+        {isBlankNote(note.body) ? null : <NotesText value={note.body} links="look" />}
       </div>
       <div className="note-tile-foot">
         <Text variant="caption" color="textMuted">

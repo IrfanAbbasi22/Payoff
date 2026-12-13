@@ -833,6 +833,12 @@ h2,
 .rich s {
   text-decoration: line-through;
 }
+/* Web addresses in notes: trust blue, like every action. */
+.note-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .rich ul,
 .rich ol {
   margin: 2px 0;

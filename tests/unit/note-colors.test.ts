@@ -61,6 +61,12 @@ describe('note colours', () => {
       for (const c of NOTE_COLORS) expect(contrast(t[token!]!, t[`--note-${c}`]!), `${token} on ${c}`).toBeGreaterThanOrEqual(4.5);
     });
 
+    it(`keep links readable on every note in ${theme} mode`, () => {
+      const token = colourVar('.note-link', 'color');
+      expect(token, '.note-link colour').toBeDefined();
+      for (const c of NOTE_COLORS) expect(contrast(t[token!]!, t[`--note-${c}`]!), `${token} on ${c}`).toBeGreaterThanOrEqual(4.5);
+    });
+
     it(`give unselected swatches a 3:1 ring on every note in ${theme} mode`, () => {
       const token = colourVar('.note-swatch::before', 'border');
       // A ring in a swatch's own edge shade sits on every sheet colour; any other token is one colour.
