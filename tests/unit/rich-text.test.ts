@@ -1,7 +1,7 @@
 import { noteBlocks, notesToPlainText, parseNotes, readNotesDom, serializeNotes, type NodeLike, type NoteLine, type Span } from '@/utils/richText';
 
 // Minimal stand-ins for DOM nodes, shaped like what browsers build in a contenteditable.
-type FakeNode = NodeLike & { style?: { fontWeight?: string; fontStyle?: string } };
+type FakeNode = NodeLike & { style?: { fontWeight?: string; fontStyle?: string; textDecoration?: string } };
 const t = (text: string): FakeNode => ({ nodeType: 3, nodeName: '#text', nodeValue: text, childNodes: [] });
 const el = (tag: string, ...children: (FakeNode | string)[]): FakeNode => ({
   nodeType: 1,
@@ -13,9 +13,10 @@ const styled = (style: FakeNode['style'], ...children: (FakeNode | string)[]): F
 const root = (...children: (FakeNode | string)[]) => el('div', ...children);
 const br = () => el('br');
 
-const plain = (text: string): Span => ({ text, bold: false, italic: false });
-const bold = (text: string): Span => ({ text, bold: true, italic: false });
-const italic = (text: string): Span => ({ text, bold: false, italic: true });
+const plain = (text: string): Span => ({ text, bold: false, italic: false, strike: false });
+const bold = (text: string): Span => ({ text, bold: true, italic: false, strike: false });
+const italic = (text: string): Span => ({ text, bold: false, italic: true, strike: false });
+const struck = (text: string): Span => ({ text, bold: false, italic: false, strike: true });
 const p = (...spans: Span[]): NoteLine => ({ kind: 'p', spans });
 const li = (...spans: Span[]): NoteLine => ({ kind: 'ul', spans });
 const oli = (...spans: Span[]): NoteLine => ({ kind: 'ol', spans });
@@ -38,7 +39,7 @@ describe('parseNotes', () => {
       plain(' by '),
       italic('Friday'),
       plain(' or '),
-      { text: 'today', bold: true, italic: true },
+      { text: 'today', bold: true, italic: true, strike: false },
     ]);
   });
 
@@ -93,8 +94,8 @@ describe('serializeNotes', () => {
   });
 
   it('nests italic inside bold', () => {
-    expect(serializeNotes([p(bold('a '), { text: 'b', bold: true, italic: true }, bold(' c'))])).toBe('**a _b_ c**');
-    expect(parseNotes('**a _b_ c**')[0]!.spans).toEqual([bold('a '), { text: 'b', bold: true, italic: true }, bold(' c')]);
+    expect(serializeNotes([p(bold('a '), { text: 'b', bold: true, italic: true, strike: false }, bold(' c'))])).toBe('**a _b_ c**');
+    expect(parseNotes('**a _b_ c**')[0]!.spans).toEqual([bold('a '), { text: 'b', bold: true, italic: true, strike: false }, bold(' c')]);
   });
 
   it('escapes text that would read as marks or a list', () => {
@@ -105,7 +106,7 @@ describe('serializeNotes', () => {
 
   it('drops italic that would start inside a word, since it could not be read back', () => {
     expect(serializeNotes([p(plain('un'), italic('do'))])).toBe('undo');
-    expect(serializeNotes([p(bold('a'), { text: 'b', bold: true, italic: true }, bold('c'))])).toBe('**abc**');
+    expect(serializeNotes([p(bold('a'), { text: 'b', bold: true, italic: true, strike: false }, bold('c'))])).toBe('**abc**');
   });
 
   it('drops empty list items and blank lines at either end', () => {
@@ -114,7 +115,7 @@ describe('serializeNotes', () => {
 
   it('round-trips through parseNotes', () => {
     const lines = [
-      p(bold('Owed'), plain(' to Dady: '), { text: '₹15,000', bold: true, italic: true }),
+      p(bold('Owed'), plain(' to Dady: '), { text: '₹15,000', bold: true, italic: true, strike: false }),
       p(),
       li(plain('Imran EMI '), bold('2000')),
       li(italic('Irfan'), plain(' EMI 7000')),
@@ -154,5 +155,37 @@ describe('readNotesDom', () => {
     expect(save(root())).toBe('');
     expect(save(root(el('div', br())))).toBe('');
     expect(save(root(el('ul', el('li', br()))))).toBe('');
+  });
+});
+
+describe('strikethrough', () => {
+  it('reads ~~ as strikethrough, inside words too', () => {
+    expect(parseNotes('Pay ~~HDFC~~ ICICI')[0]!.spans).toEqual([plain('Pay '), struck('HDFC'), plain(' ICICI')]);
+    expect(parseNotes('a~~b~~c')[0]!.spans).toEqual([plain('a'), struck('b'), plain('c')]);
+  });
+
+  it('combines with bold', () => {
+    expect(parseNotes('**~~done~~**')[0]!.spans).toEqual([{ text: 'done', bold: true, italic: false, strike: true }]);
+  });
+
+  it('keeps a lone tilde as text, and writes it back unescaped', () => {
+    expect(parseNotes('about ~₹500')[0]!.spans).toEqual([plain('about ~₹500')]);
+    expect(serializeNotes([p(plain('about ~₹500'))])).toBe('about ~₹500');
+  });
+
+  it('round-trips tildes next to struck text', () => {
+    for (const spans of [[plain('a~'), struck('b')], [struck('x'), plain('~y')], [plain('~~ literal ~~')], [struck('a~b')]]) {
+      expect(reread(serializeNotes([p(...spans)]))).toEqual([p(...spans)]);
+    }
+  });
+
+  it('reads <s>, <strike>, <del> and line-through from the editor', () => {
+    for (const node of [el('s', 'x'), el('strike', 'x'), el('del', 'x'), styled({ textDecoration: 'line-through' }, 'x')]) {
+      expect(save(root(el('div', node)))).toBe('~~x~~');
+    }
+  });
+
+  it('drops the marks in plain text', () => {
+    expect(notesToPlainText('- ~~milk~~\n- eggs')).toBe('- milk\n- eggs');
   });
 });

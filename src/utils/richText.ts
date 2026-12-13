@@ -2,10 +2,12 @@
  * Notes are stored as a small Markdown subset, so they stay readable as plain
  * text wherever they go (the sync file, CSV exports, older app versions):
  *
- *   **bold**   _italic_   "- " bullet lines   "1. " numbered lines
+ *   **bold**   _italic_   ~~struck~~   "- " bullet lines   "1. " numbered lines
  *
  * Every line break is kept. Anything else is literal text. A backslash escapes
- * a mark (`\*`, `\_`, `\\`) or a list start at the head of a line (`\- `).
+ * a mark (`\*`, `\_`, `\~`, `\\`) or a list start at the head of a line (`\- `).
+ * A lone `~` is plain text and is written as it is; only a tilde that would
+ * touch another one is escaped.
  * Notes written before rich text are plain text, which reads the same.
  */
 
@@ -13,6 +15,7 @@ export interface Span {
   text: string;
   bold: boolean;
   italic: boolean;
+  strike: boolean;
 }
 
 export type LineKind = 'p' | 'ul' | 'ol';
@@ -31,11 +34,11 @@ export type NoteBlock =
   | { kind: 'ul'; items: Span[][] }
   | { kind: 'ol'; start: number; items: Span[][] };
 
-type Mark = '**' | '_';
+type Mark = '**' | '_' | '~~';
 
 const BULLET = /^[-*+][ \t]+(.*)$/;
 const NUMBERED = /^(\d{1,9})[.)][ \t]+(.*)$/;
-const ESCAPABLE = '\\*_-+.)';
+const ESCAPABLE = '\\*_~-+.)';
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
 
@@ -69,7 +72,7 @@ function parseInline(src: string): Span[] {
       i += 2;
       continue;
     }
-    const mark: Mark | null = src.startsWith('**', i) ? '**' : c === '_' ? '_' : null;
+    const mark: Mark | null = src.startsWith('**', i) ? '**' : src.startsWith('~~', i) ? '~~' : c === '_' ? '_' : null;
     if (!mark) {
       text += c;
       i += 1;
@@ -112,11 +115,13 @@ function parseInline(src: string): Span[] {
   const spans: Span[] = [];
   let bold = 0;
   let italic = 0;
-  const push = (s: string) => pushSpan(spans, { text: s, bold: bold > 0, italic: italic > 0 });
+  let strike = 0;
+  const push = (s: string) => pushSpan(spans, { text: s, bold: bold > 0, italic: italic > 0, strike: strike > 0 });
   for (const t of tokens) {
     if ('text' in t) push(t.text);
     else if (!t.role) push(t.mark);
     else if (t.mark === '**') bold += t.role === 'open' ? 1 : -1;
+    else if (t.mark === '~~') strike += t.role === 'open' ? 1 : -1;
     else italic += t.role === 'open' ? 1 : -1;
   }
   return spans;
@@ -125,7 +130,7 @@ function parseInline(src: string): Span[] {
 function pushSpan(spans: Span[], s: Span) {
   if (!s.text) return;
   const last = spans.at(-1);
-  if (last && last.bold === s.bold && last.italic === s.italic) last.text += s.text;
+  if (last && last.bold === s.bold && last.italic === s.italic && last.strike === s.strike) last.text += s.text;
   else spans.push({ ...s });
 }
 
@@ -181,40 +186,68 @@ export function serializeNotes(lines: readonly NoteLine[]): string {
   return out.join('\n');
 }
 
-const escapeText = (s: string) => s.replace(/[\\*_]/g, '\\$&');
+/**
+ * Escape what would read as a mark. A tilde is escaped only when it touches
+ * another one (in the text, or a `~~` mark beside it), so "about ~₹500" stays as typed.
+ */
+function escapeText(s: string, before = '', after = ''): string {
+  return s.replace(/[\\*_~]/g, (c, i: number) => {
+    if (c !== '~') return `\\${c}`;
+    const prev = i > 0 ? s[i - 1] : before;
+    const next = i < s.length - 1 ? s[i + 1] : after;
+    return prev === '~' || next === '~' ? '\\~' : '~';
+  });
+}
 
 /** A plain line that looks like a list item stays a plain line. (`*` is already escaped.) */
 const escapeLineStart = (s: string) => s.replace(/^([-+])(?=[ \t])/, '\\$1').replace(/^(\d{1,9})([.)])(?=[ \t])/, '$1\\$2');
 
+/** Written text: a mark, or text still to be escaped. */
+interface Part {
+  text: string;
+  mark: boolean;
+}
+
 function inlineToMarkdown(raw: readonly Span[]): string {
   const spans = tidySpans(raw);
   const open: Mark[] = [];
-  let out = '';
+  const parts: Part[] = [];
   // Marks close before trailing spaces, so `**a **b` is written `**a** b`.
   const closeTo = (keep: number) => {
     if (open.length <= keep) return;
-    const trail = /\s*$/.exec(out)![0];
-    out = out.slice(0, out.length - trail.length);
-    while (open.length > keep) out += open.pop();
-    out += trail;
+    let trail = '';
+    for (let j = parts.length - 1; j >= 0 && !parts[j]!.mark; j--) {
+      const part = parts[j]!;
+      const t = /\s*$/.exec(part.text)![0];
+      part.text = part.text.slice(0, part.text.length - t.length);
+      trail = t + trail;
+      if (part.text) break;
+    }
+    while (open.length > keep) parts.push({ text: open.pop()!, mark: true });
+    if (trail) parts.push({ text: trail, mark: false });
   };
   for (const s of spans) {
-    const want: Mark[] = [...(s.bold ? (['**'] as const) : []), ...(s.italic ? (['_'] as const) : [])];
+    const want: Mark[] = [...(s.bold ? (['**'] as const) : []), ...(s.italic ? (['_'] as const) : []), ...(s.strike ? (['~~'] as const) : [])];
     let keep = 0;
     while (keep < open.length && want.includes(open[keep]!)) keep++;
     closeTo(keep);
     // ...and open after leading ones.
     const lead = /^\s*/.exec(s.text)![0];
-    out += lead;
+    if (lead) parts.push({ text: lead, mark: false });
     for (const m of want) {
       if (!open.includes(m)) {
-        out += m;
+        parts.push({ text: m, mark: true });
         open.push(m);
       }
     }
-    out += escapeText(s.text.slice(lead.length));
+    parts.push({ text: s.text.slice(lead.length), mark: false });
   }
   closeTo(0);
+  let out = '';
+  parts.forEach((part, i) => {
+    const after = parts.slice(i + 1).find((q) => q.text)?.text[0];
+    out += part.mark ? part.text : escapeText(part.text, out.at(-1), after);
+  });
   return out;
 }
 
@@ -235,7 +268,7 @@ function tidySpans(raw: readonly Span[]): Span[] {
       if (s.text.trim()) return s;
       const prev = spans[i - 1];
       const next = spans[i + 1];
-      return { text: s.text, bold: !!(prev?.bold && next?.bold), italic: !!(prev?.italic && next?.italic) };
+      return { text: s.text, bold: !!(prev?.bold && next?.bold), italic: !!(prev?.italic && next?.italic), strike: !!(prev?.strike && next?.strike) };
     }),
   );
   for (let i = 0; i < spans.length; ) {
@@ -267,13 +300,14 @@ export interface NodeLike {
 
 const BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'TR', 'DT', 'DD']);
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE']);
+const STRIKE_TAGS = new Set(['S', 'STRIKE', 'DEL']);
 
 const boldWeight = (w: string) => w === 'bold' || w === 'bolder' || Number(w) >= 600;
 
 /**
  * Read the lines out of a contenteditable element. Browsers mark lines with
- * `<div>`, `<p>` or `<br>`, so all three are understood; bold and italic come
- * from tags or inline styles. Nested lists are flattened.
+ * `<div>`, `<p>` or `<br>`, so all three are understood; bold, italic and
+ * strikethrough come from tags or inline styles. Nested lists are flattened.
  */
 export function readNotesDom(root: NodeLike): NoteLine[] {
   const lines: NoteLine[] = [];
@@ -284,14 +318,14 @@ export function readNotesDom(root: NodeLike): NoteLine[] {
     cur = null;
   };
 
-  const walk = (node: NodeLike, bold: boolean, italic: boolean, kind: LineKind): void => {
+  const walk = (node: NodeLike, bold: boolean, italic: boolean, strike: boolean, kind: LineKind): void => {
     if (node.nodeType === 3) {
       (node.nodeValue ?? '').split('\n').forEach((text, i) => {
         if (i > 0) {
           line(kind);
           end();
         }
-        if (text) pushSpan(line(kind).spans, { text, bold, italic });
+        if (text) pushSpan(line(kind).spans, { text, bold, italic, strike });
       });
       return;
     }
@@ -303,29 +337,31 @@ export function readNotesDom(root: NodeLike): NoteLine[] {
       end();
       return;
     }
-    const style = (node as { style?: { fontWeight?: string; fontStyle?: string } }).style;
+    const style = (node as { style?: { fontWeight?: string; fontStyle?: string; textDecoration?: string; textDecorationLine?: string } }).style;
     const b = style?.fontWeight ? boldWeight(style.fontWeight) : bold || tag === 'B' || tag === 'STRONG';
     const it = style?.fontStyle ? style.fontStyle !== 'normal' : italic || tag === 'I' || tag === 'EM';
+    // A line drawn through a parent can't be taken off by a child, so strike only adds up.
+    const st = strike || STRIKE_TAGS.has(tag) || /line-through/.test(`${style?.textDecorationLine ?? ''} ${style?.textDecoration ?? ''}`);
     const children = Array.from(node.childNodes);
     if (tag === 'UL' || tag === 'OL') {
       end();
       for (const child of children) {
         if (child.nodeType === 3 && !child.nodeValue?.trim()) continue;
-        walk(child, b, it, tag === 'UL' ? 'ul' : 'ol');
+        walk(child, b, it, st, tag === 'UL' ? 'ul' : 'ol');
         end();
       }
       return;
     }
     if (BLOCK_TAGS.has(tag)) {
       end();
-      for (const child of children) walk(child, b, it, tag === 'LI' && kind === 'p' ? 'ul' : kind);
+      for (const child of children) walk(child, b, it, st, tag === 'LI' && kind === 'p' ? 'ul' : kind);
       end();
       return;
     }
-    for (const child of children) walk(child, b, it, kind);
+    for (const child of children) walk(child, b, it, st, kind);
   };
 
-  for (const child of Array.from(root.childNodes)) walk(child, false, false, 'p');
+  for (const child of Array.from(root.childNodes)) walk(child, false, false, false, 'p');
   end();
   return lines;
 }
