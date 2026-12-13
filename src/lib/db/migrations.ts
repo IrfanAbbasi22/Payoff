@@ -338,6 +338,29 @@ CREATE TABLE sticky_notes (
 );
 `,
   },
+  {
+    version: 9,
+    name: 'sticky_notes_titles',
+    sql: `
+-- An optional title. A note needs a title or text, so the table is rebuilt (SQLite can't change a CHECK);
+-- every note keeps its text, with an empty title.
+CREATE TABLE sticky_notes_v9 (
+  id         TEXT PRIMARY KEY,
+  title      TEXT NOT NULL DEFAULT '' CHECK (length(title) <= 100),
+  body       TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 20000),
+  color      TEXT NOT NULL DEFAULT 'yellow'
+             CHECK (color IN ('yellow', 'green', 'pink', 'purple', 'blue', 'grey')),
+  pinned     INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (length(trim(title)) > 0 OR length(body) > 0)
+);
+INSERT INTO sticky_notes_v9 (id, title, body, color, pinned, created_at, updated_at)
+  SELECT id, '', body, color, pinned, created_at, updated_at FROM sticky_notes;
+DROP TABLE sticky_notes;
+ALTER TABLE sticky_notes_v9 RENAME TO sticky_notes;
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */

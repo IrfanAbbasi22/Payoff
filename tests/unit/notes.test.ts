@@ -1,8 +1,8 @@
 import { DASHBOARD_PINNED, NOTE_COLOR_LABELS, SAVE_DELAY_MS, editedOn, isBlankNote, matchesSearch, saveAction, serialRunner } from '@/features/notes/utils/notes';
 import { NOTE_COLORS, type NoteDraft, type StickyNote } from '@/types/notes';
 
-const d = (body: string, over: Partial<NoteDraft> = {}): NoteDraft => ({ body, color: 'yellow', pinned: false, ...over });
-const stored = (body: string): StickyNote => ({ id: 'a', body, color: 'yellow', pinned: false, createdAt: '', updatedAt: '' });
+const d = (body: string, over: Partial<NoteDraft> = {}): NoteDraft => ({ title: '', body, color: 'yellow', pinned: false, ...over });
+const stored = (body: string): StickyNote => ({ id: 'a', title: '', body, color: 'yellow', pinned: false, createdAt: '', updatedAt: '' });
 
 describe('constants', () => {
   it('names every colour and keeps the spec values', () => {

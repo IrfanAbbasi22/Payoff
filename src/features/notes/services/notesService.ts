@@ -2,7 +2,7 @@ import { notesRepo } from '@/lib/db/queries/notes';
 import type { SqlDb } from '@/lib/db/sql';
 import { ServiceError, timestamp, validationError, type ServiceContext } from '@/lib/serviceContext';
 import type { NoteDraft, StickyNote } from '@/types/notes';
-import { noteDraftSchema, notePatchSchema } from '../schemas/notesSchemas';
+import { BLANK_MESSAGE, isBlankDraft, noteDraftSchema, notePatchSchema } from '../schemas/notesSchemas';
 
 async function noteOrThrow(db: SqlDb, id: string): Promise<StickyNote> {
   const note = await notesRepo.get(db, id);
@@ -26,7 +26,8 @@ export async function updateNote(ctx: ServiceContext, id: string, patch: Partial
   await ctx.db.transaction(async (tx) => {
     const before = await noteOrThrow(tx, id);
     const after = { ...before, ...r.data };
-    if (after.body === before.body && after.color === before.color && after.pinned === before.pinned) return;
+    if (isBlankDraft(after)) throw validationError([{ path: ['body'], message: BLANK_MESSAGE }]);
+    if (after.title === before.title && after.body === before.body && after.color === before.color && after.pinned === before.pinned) return;
     await notesRepo.update(tx, { ...after, updatedAt: timestamp(ctx) });
   });
 }

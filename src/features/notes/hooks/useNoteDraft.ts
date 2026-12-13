@@ -12,7 +12,7 @@ import { SAVE_DELAY_MS, saveAction, serialRunner } from '../utils/notes';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'gone' | 'error';
 
-const BLANK: NoteDraft = { body: '', color: 'yellow', pinned: false };
+const BLANK: NoteDraft = { title: '', body: '', color: 'yellow', pinned: false };
 
 interface SaveJob {
   draft: NoteDraft;
@@ -31,7 +31,7 @@ export function useNoteDraft(startId: string | null) {
   const nav = useNav();
   const [initial] = useState<NoteDraft | null>(() => {
     const n = startId ? useAppStore.getState().notes.find((x) => x.id === startId) : undefined;
-    return n ? { body: n.body, color: n.color, pinned: n.pinned } : null;
+    return n ? { title: n.title, body: n.body, color: n.color, pinned: n.pinned } : null;
   });
   const [draft, setDraft] = useState<NoteDraft>(initial ?? BLANK);
   const [id, setId] = useState<string | null>(initial ? startId : null);

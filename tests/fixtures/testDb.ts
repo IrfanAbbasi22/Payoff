@@ -5,11 +5,12 @@ import { DatabaseSync } from 'node:sqlite';
 
 import initSqlJs from 'sql.js';
 
-import { CONNECTION_PRAGMAS, migrate } from '@/lib/db/migrations';
+import { CONNECTION_PRAGMAS, MIGRATIONS, migrate } from '@/lib/db/migrations';
 import { openSqlJsDatabase, type ByteStore } from '@/lib/db/sqljs';
 import type { SqlDb, SqlValue } from '@/lib/db/sql';
 
-export async function openTestDatabase(): Promise<SqlDb & { close(): void }> {
+/** A migrated in-memory database; `upTo` stops at that schema version, to test a later migration. */
+export async function openTestDatabase(opts: { upTo?: number } = {}): Promise<SqlDb & { close(): void }> {
   // `TEST_DB=sqljs npm test` runs the whole suite on the browser build's sql.js adapter instead.
   if (process.env.TEST_DB === 'sqljs') return openSqlJsTestDatabase();
   const database = new DatabaseSync(':memory:');
@@ -46,7 +47,7 @@ export async function openTestDatabase(): Promise<SqlDb & { close(): void }> {
     },
     close: () => database.close(),
   };
-  await migrate(db);
+  await migrate(db, opts.upTo === undefined ? MIGRATIONS : MIGRATIONS.filter((m) => m.version <= opts.upTo!));
   return db;
 }
 
