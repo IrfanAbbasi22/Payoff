@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { to } from '@/config/routes';
 import { Page } from '@/components/layout/Page';
@@ -14,6 +14,29 @@ function NoteEditor({ startId }: { startId: string | null }) {
   const nav = useNav();
   const note = useNoteDraft(startId);
   const { draft, status } = note;
+  const editorId = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  // A new note starts in the title, a frame later so it lands after the page focuses its heading.
+  useEffect(() => {
+    if (startId) return;
+    const frame = requestAnimationFrame(() => titleRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [startId]);
+
+  // Enter in the title moves on to the text, with the caret at its end.
+  const onTitleKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const editor = document.getElementById(editorId);
+    if (!editor) return;
+    editor.focus();
+    const sel = document.getSelection();
+    if (sel) {
+      sel.selectAllChildren(editor);
+      sel.collapseToEnd();
+    }
+  };
 
   const confirmDelete = () =>
     Alert.alert('Delete this note?', undefined, [
@@ -67,7 +90,20 @@ function NoteEditor({ startId }: { startId: string | null }) {
             </Text>
           ) : null}
         </div>
-        <RichEditor value={draft.body} onChangeText={note.setBody} label="Note" strike autoFocus={!startId} placeholder="Take a note…" />
+        <input
+          ref={titleRef}
+          className="note-title-input"
+          aria-label="Title"
+          placeholder="Title"
+          maxLength={100}
+          enterKeyHint="next"
+          autoCapitalize="sentences"
+          autoComplete="off"
+          value={draft.title}
+          onChange={(e) => note.setTitle(e.target.value)}
+          onKeyDown={onTitleKey}
+        />
+        <RichEditor id={editorId} value={draft.body} onChangeText={note.setBody} label="Note" strike placeholder="Take a note…" />
       </div>
     </Page>
   );
