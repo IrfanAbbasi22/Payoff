@@ -10,7 +10,7 @@ Requested on 7 December 2026. Each feature has the request as it was described, 
 | 4 | Boutique cash book | **Built** (design: `superpowers/specs/2026-12-07-cashbook-design.md`) |
 | 5 | Loan calculation errors | **Fixed** with the "Already running" loan option (design: `superpowers/specs/2026-12-07-running-loan-design.md`) |
 | 6 | Credit cards: limit, outstanding and available | **Built** (design: `superpowers/specs/2026-12-08-credit-cards-design.md`) |
-| 7 | Sticky notes, like Microsoft Sticky Notes | **Built** (design: `superpowers/specs/2026-12-13-sticky-notes-design.md`) |
+| 7 | Sticky notes, like Microsoft Sticky Notes, with optional titles | **Built** (designs: `superpowers/specs/2026-12-13-sticky-notes-design.md`, `superpowers/specs/2026-12-13-sticky-note-titles-design.md`) |
 
 ## 1. Money kept in different places
 

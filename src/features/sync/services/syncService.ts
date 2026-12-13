@@ -84,6 +84,30 @@ function checkRemote(doc: SyncDocument, localVersion: number): SyncData {
   return normalizeSyncData(data);
 }
 
+/** A column default as SQLite reports it (`'yellow'`, `0`, `NULL`), as a value. */
+function defaultValue(sql: string | null): SqlValue {
+  if (sql === null) return null;
+  const quoted = /^'((?:[^']|'')*)'$/s.exec(sql);
+  if (quoted) return quoted[1]!.replace(/''/g, "'");
+  return /^-?\d+(\.\d+)?$/.test(sql) ? Number(sql) : null;
+}
+
+/**
+ * Give rows written by an older app the columns it didn't have yet, with this
+ * schema's defaults, as the database would on insert. Otherwise such a row
+ * never compares equal to ours, and every later round would apply everything again.
+ */
+async function fillMissingColumns(db: SqlDb, data: SyncData): Promise<SyncData> {
+  for (const t of SYNC_TABLES) {
+    if (data.tables[t].length === 0) continue;
+    const columns = await db.all<{ name: string; dflt_value: string | null }>(`PRAGMA table_info(${t})`);
+    for (const row of data.tables[t]) {
+      for (const c of columns) if (!(c.name in row)) row[c.name] = defaultValue(c.dflt_value);
+    }
+  }
+  return data;
+}
+
 /**
  * One sync round: download the shared copy, merge it with this device's data,
  * apply the result locally if anything new arrived, and upload if the shared
@@ -93,7 +117,7 @@ function checkRemote(doc: SyncDocument, localVersion: number): SyncData {
 export async function syncNow(ctx: ServiceContext, remote: RemoteStore): Promise<SyncResult> {
   const localVersion = await schemaVersion(ctx.db);
   const doc = await remote.download();
-  const theirs = doc ? checkRemote(doc, localVersion) : null;
+  const theirs = doc ? await fillMissingColumns(ctx.db, checkRemote(doc, localVersion)) : null;
   const mine = await readLocalSyncData(ctx.db);
   const merged = theirs ? mergeSyncData(mine, theirs) : mine;
 

@@ -3,9 +3,9 @@ import { format } from 'date-fns';
 import type { ISODate } from '@/types/domain';
 import type { NoteColor, NoteDraft, StickyNote } from '@/types/notes';
 import { notesToPlainText } from '@/utils/richText';
-import { isBlankNote } from '../schemas/notesSchemas';
+import { isBlankDraft, isBlankNote } from '../schemas/notesSchemas';
 
-export { isBlankNote };
+export { isBlankDraft, isBlankNote };
 
 export const NOTE_COLOR_LABELS: Record<NoteColor, string> = {
   yellow: 'Yellow',
@@ -22,10 +22,10 @@ export const SAVE_DELAY_MS = 800;
 /** Pinned notes shown on the Dashboard; the rest are a link away. */
 export const DASHBOARD_PINNED = 6;
 
-/** Whether a note's words (not its marks) contain the query, ignoring case. A blank query matches every note. */
+/** Whether a note's title or words (not its marks) contain the query, ignoring case. A blank query matches every note. */
 export function matchesSearch(note: StickyNote, query: string): boolean {
   const q = query.trim().toLowerCase();
-  return !q || notesToPlainText(note.body).toLowerCase().includes(q);
+  return !q || note.title.toLowerCase().includes(q) || notesToPlainText(note.body).toLowerCase().includes(q);
 }
 
 /** The local calendar day of a timestamp, for "Edited 13 Dec". */
@@ -33,7 +33,7 @@ export function editedOn(updatedAt: string): ISODate {
   return format(new Date(updatedAt), 'yyyy-MM-dd') as ISODate;
 }
 
-const sameDraft = (a: NoteDraft, b: NoteDraft) => a.body === b.body && a.color === b.color && a.pinned === b.pinned;
+const sameDraft = (a: NoteDraft, b: NoteDraft) => a.title === b.title && a.body === b.body && a.color === b.color && a.pinned === b.pinned;
 
 /**
  * What saving the note now should do. A blank note is never stored: a new one
@@ -41,7 +41,7 @@ const sameDraft = (a: NoteDraft, b: NoteDraft) => a.body === b.body && a.color =
  * is left, so clearing it to start again doesn't lose it.
  */
 export function saveAction(id: string | null, draft: NoteDraft, saved: NoteDraft | null, leaving: boolean): 'create' | 'update' | 'delete' | 'none' {
-  const blank = isBlankNote(draft.body);
+  const blank = isBlankDraft(draft);
   if (!id) return blank ? 'none' : 'create';
   if (blank) return leaving ? 'delete' : 'none';
   return saved && sameDraft(saved, draft) ? 'none' : 'update';

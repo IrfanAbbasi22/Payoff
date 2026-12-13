@@ -4,6 +4,7 @@ import type { SqlDb } from '../sql';
 
 interface NoteRow {
   id: string;
+  title: string;
   body: string;
   color: string;
   pinned: number;
@@ -13,6 +14,7 @@ interface NoteRow {
 
 const toNote = (r: NoteRow): StickyNote => ({
   id: r.id,
+  title: r.title,
   body: r.body,
   color: r.color as NoteColor,
   pinned: r.pinned === 1,
@@ -30,8 +32,9 @@ export const notesRepo = {
     return row ? toNote(row) : null;
   },
   async insert(db: SqlDb, n: StickyNote): Promise<void> {
-    await db.run('INSERT INTO sticky_notes (id, body, color, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    await db.run('INSERT INTO sticky_notes (id, title, body, color, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
       n.id,
+      n.title,
       n.body,
       n.color,
       n.pinned ? 1 : 0,
@@ -40,7 +43,14 @@ export const notesRepo = {
     ]);
   },
   async update(db: SqlDb, n: StickyNote): Promise<void> {
-    await db.run('UPDATE sticky_notes SET body = ?, color = ?, pinned = ?, updated_at = ? WHERE id = ?', [n.body, n.color, n.pinned ? 1 : 0, n.updatedAt, n.id]);
+    await db.run('UPDATE sticky_notes SET title = ?, body = ?, color = ?, pinned = ?, updated_at = ? WHERE id = ?', [
+      n.title,
+      n.body,
+      n.color,
+      n.pinned ? 1 : 0,
+      n.updatedAt,
+      n.id,
+    ]);
   },
   async remove(db: SqlDb, id: string, timestamp: string): Promise<void> {
     await db.run('DELETE FROM sticky_notes WHERE id = ?', [id]);

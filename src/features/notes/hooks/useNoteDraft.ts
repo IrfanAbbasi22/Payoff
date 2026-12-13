@@ -12,7 +12,7 @@ import { SAVE_DELAY_MS, saveAction, serialRunner } from '../utils/notes';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'gone' | 'error';
 
-const BLANK: NoteDraft = { body: '', color: 'yellow', pinned: false };
+const BLANK: NoteDraft = { title: '', body: '', color: 'yellow', pinned: false };
 
 interface SaveJob {
   draft: NoteDraft;
@@ -31,7 +31,7 @@ export function useNoteDraft(startId: string | null) {
   const nav = useNav();
   const [initial] = useState<NoteDraft | null>(() => {
     const n = startId ? useAppStore.getState().notes.find((x) => x.id === startId) : undefined;
-    return n ? { body: n.body, color: n.color, pinned: n.pinned } : null;
+    return n ? { title: n.title, body: n.body, color: n.color, pinned: n.pinned } : null;
   });
   const [draft, setDraft] = useState<NoteDraft>(initial ?? BLANK);
   const [id, setId] = useState<string | null>(initial ? startId : null);
@@ -121,14 +121,17 @@ export function useNoteDraft(startId: string | null) {
     if (!goneRef.current && saveAction(idRef.current, next, savedRef.current, false) !== 'none') setStatus('saving');
   }, []);
 
-  const setBody = useCallback(
-    (body: string) => {
-      change({ ...draftRef.current, body });
+  /** Typing in the title or the text: save once typing stops. */
+  const typed = useCallback(
+    (next: NoteDraft) => {
+      change(next);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(false), SAVE_DELAY_MS);
     },
     [change, save],
   );
+  const setBody = useCallback((body: string) => typed({ ...draftRef.current, body }), [typed]);
+  const setTitle = useCallback((title: string) => typed({ ...draftRef.current, title }), [typed]);
 
   const setColor = useCallback(
     (color: NoteColor) => {
@@ -186,5 +189,5 @@ export function useNoteDraft(startId: string | null) {
     }
   }, [exists]);
 
-  return { id, draft, setBody, setColor, togglePin, remove, status, error };
+  return { id, draft, setTitle, setBody, setColor, togglePin, remove, status, error };
 }

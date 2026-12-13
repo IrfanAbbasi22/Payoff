@@ -7,7 +7,7 @@ import type { StickyNote } from '@/types/notes';
 import { formatDate } from '@/utils/format';
 import { notesToPlainText } from '@/utils/richText';
 import { Icon, NotesText, Text } from '@/components/ui';
-import { editedOn } from '../utils/notes';
+import { editedOn, isBlankNote } from '../utils/notes';
 
 /** The first line with words in it, without a list mark, to name the tile. */
 function firstLine(body: string): string {
@@ -17,18 +17,24 @@ function firstLine(body: string): string {
   return (line ?? '').replace(/^(- |\d+\. )/, '').trim();
 }
 
-/** A note as a coloured tile: its first lines, a pin when pinned, and when it was last edited. */
+/** A note as a coloured tile: its title and first lines, a pin when pinned, and when it was last edited. */
 export function NoteTile({ note }: { note: StickyNote }) {
   const edited = `Edited ${formatDate(editedOn(note.updatedAt), 'd MMM')}`;
+  const title = note.title.trim();
   return (
     <Link
       href={to.note(note.id)}
       className="note-tile note-paper"
       data-color={note.color}
-      aria-label={`${firstLine(note.body)}${note.pinned ? ', pinned' : ''}. ${edited}`}
+      aria-label={`${title || firstLine(note.body)}${note.pinned ? ', pinned' : ''}. ${edited}`}
     >
       <div className="note-tile-body">
-        <NotesText value={note.body} />
+        {title ? (
+          <Text variant="bodyStrong" numberOfLines={2} as="p">
+            {title}
+          </Text>
+        ) : null}
+        {isBlankNote(note.body) ? null : <NotesText value={note.body} />}
       </div>
       <div className="note-tile-foot">
         <Text variant="caption" color="textMuted">
