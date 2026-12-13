@@ -22,6 +22,11 @@ describe('tab bar', () => {
     expect(tabFor('/cashbook/cycle')).toBe(to.more);
   });
 
+  it('lists Sticky notes under More', () => {
+    expect(RECORDS.map((r) => r.label)).toContain('Sticky notes');
+    expect(tabFor('/notes')).toBe(to.more);
+  });
+
   it('marks the loan and payment tabs for their record pages', () => {
     expect(tabFor('/loan')).toBe(to.loans);
     expect(tabFor('/loan/schedule')).toBe(to.loans);
@@ -30,7 +35,7 @@ describe('tab bar', () => {
   });
 
   it('is hidden on forms and unknown pages', () => {
-    for (const path of ['/add', '/loan/new', '/loan/edit', '/loan/close', '/savings/entry/new', '/cards/edit', '/dues/payment/new', '/nope']) {
+    for (const path of ['/add', '/loan/new', '/loan/edit', '/loan/close', '/savings/entry/new', '/cards/edit', '/dues/payment/new', '/notes/note', '/nope']) {
       expect(tabFor(path), path).toBeUndefined();
     }
   });

@@ -95,6 +95,10 @@ export default function AddScreen() {
           disabled={cards.length === 0}
         />
       </Card>
+      <SectionHeader title="Sticky notes" />
+      <Card list>
+        <Option icon="note" title="New note" body="A quick note in colour" onClick={() => go(to.note())} />
+      </Card>
     </Page>
   );
 }

@@ -34,6 +34,7 @@ export const RECORDS: MoreItem[] = [
   { href: to.savings, label: 'Savings', icon: 'wallet', about: 'Money kept in places, for you or someone else' },
   { href: to.dues, label: 'Dues', icon: 'swap-vertical', about: 'Money others owe you, and money you owe' },
   { href: to.cards, label: 'Credit cards', icon: 'card', about: 'Limits and what you owe on each card' },
+  { href: to.notes, label: 'Sticky notes', icon: 'note', about: 'Quick notes in colour, pinned to your Dashboard' },
 ];
 
 export const TOOLS: MoreItem[] = [
@@ -57,8 +58,11 @@ const SECTIONS: { path: string; tab: string }[] = [
   ...[SETTINGS, ...RECORDS, ...TOOLS].map((item) => ({ path: strip(item.href), tab: to.more })),
 ];
 const inside = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
-/** Forms take the whole screen, so there's no tab to tap away from unsaved input. */
-const isForm = (path: string) => path === '/add' || /\/(new|edit|close|correct)$/.test(path);
+/**
+ * Forms take the whole screen, so there's no tab to tap away from unsaved input.
+ * So does a sticky note, which leaves the phone keyboard the room.
+ */
+const isForm = (path: string) => path === '/add' || path === '/notes/note' || /\/(new|edit|close|correct)$/.test(path);
 
 /**
  * The tab the bottom bar marks on a page (path without a trailing slash), or

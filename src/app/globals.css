@@ -928,6 +928,55 @@ h2,
   border-top: 0;
 }
 
+/* ---------- Sticky notes ----------
+ * Note paper comes only from the --note-* tints; text stays navy ink. */
+.note-paper[data-color='yellow'] { --paper: var(--note-yellow); --paper-edge: var(--note-yellow-edge); }
+.note-paper[data-color='green'] { --paper: var(--note-green); --paper-edge: var(--note-green-edge); }
+.note-paper[data-color='pink'] { --paper: var(--note-pink); --paper-edge: var(--note-pink-edge); }
+.note-paper[data-color='purple'] { --paper: var(--note-purple); --paper-edge: var(--note-purple-edge); }
+.note-paper[data-color='blue'] { --paper: var(--note-blue); --paper-edge: var(--note-blue-edge); }
+.note-paper[data-color='grey'] { --paper: var(--note-grey); --paper-edge: var(--note-grey-edge); }
+.note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-md);
+}
+.note-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-height: 132px;
+  padding: var(--space-md);
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--text);
+  text-decoration: none;
+  transition: box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.note-tile:hover {
+  box-shadow: 0 4px 14px rgba(10, 22, 40, 0.14);
+  transform: translateY(-1px);
+}
+/* About six lines, faded out at the foot when there is more. */
+.note-tile-body {
+  flex: 1;
+  max-height: 9rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.note-tile-body .rich {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.note-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
 /* ---------- Display ---------- */
 .badge {
   display: inline-flex;
@@ -1175,6 +1224,9 @@ a.list-row:active {
 @media (prefers-reduced-motion: reduce) {
   .emi-strip.stamp-in .emi-cell.paid {
     animation: none;
+  }
+  .note-tile:hover {
+    transform: none;
   }
   .spinner {
     animation-duration: 1.6s;
