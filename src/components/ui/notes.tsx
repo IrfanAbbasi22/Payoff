@@ -5,23 +5,24 @@ import { Icon, type IconName } from './icons';
 import { Text } from './primitives';
 
 /*
- * Notes with a little formatting: bold, italic and lists. They are stored as
- * a small Markdown subset (see utils/richText), drawn by `NotesText`, and
- * written in `NotesField`. The editor and the read view share the `.rich`
+ * Notes with a little formatting: bold, italic, strikethrough and lists. They
+ * are stored as a small Markdown subset (see utils/richText), drawn by
+ * `NotesText`, and written in `NotesField` (or bare, in `RichEditor`). The editor and the read view share the `.rich`
  * styles, so a note looks the same while it is written and when it is read.
  */
 
-type Command = 'bold' | 'italic' | 'insertUnorderedList' | 'insertOrderedList';
+type Command = 'bold' | 'italic' | 'strikeThrough' | 'insertUnorderedList' | 'insertOrderedList';
 
 const TOOLS: { cmd: Command; icon: IconName; label: string; keys?: string }[] = [
   { cmd: 'bold', icon: 'bold', label: 'Bold', keys: 'B' },
   { cmd: 'italic', icon: 'italic', label: 'Italic', keys: 'I' },
+  { cmd: 'strikeThrough', icon: 'strikethrough', label: 'Strikethrough' },
   { cmd: 'insertUnorderedList', icon: 'list', label: 'Bulleted list' },
   { cmd: 'insertOrderedList', icon: 'list-numbered', label: 'Numbered list' },
 ];
 
 type Active = Record<Command, boolean>;
-const NONE: Active = { bold: false, italic: false, insertUnorderedList: false, insertOrderedList: false };
+const NONE: Active = { bold: false, italic: false, strikeThrough: false, insertUnorderedList: false, insertOrderedList: false };
 
 // execCommand and queryCommandState are deprecated, but they remain the only
 // way to format a contenteditable that keeps the browser's own undo history,
@@ -34,7 +35,13 @@ function readActive(): Active {
       return false;
     }
   };
-  return { bold: state('bold'), italic: state('italic'), insertUnorderedList: state('insertUnorderedList'), insertOrderedList: state('insertOrderedList') };
+  return {
+    bold: state('bold'),
+    italic: state('italic'),
+    strikeThrough: state('strikeThrough'),
+    insertUnorderedList: state('insertUnorderedList'),
+    insertOrderedList: state('insertOrderedList'),
+  };
 }
 
 const sameActive = (a: Active, b: Active) => TOOLS.every((t) => a[t.cmd] === b[t.cmd]);
@@ -47,6 +54,7 @@ function append(parent: HTMLElement, spans: readonly Span[]) {
   }
   for (const s of spans) {
     let node: Node = doc.createTextNode(s.text);
+    if (s.strike) node = wrap(doc.createElement('s'), node);
     if (s.italic) node = wrap(doc.createElement('i'), node);
     if (s.bold) node = wrap(doc.createElement('b'), node);
     parent.append(node);
@@ -112,24 +120,37 @@ function autoList(root: HTMLElement): boolean {
   return true;
 }
 
-export function NotesField({ label, value, onChangeText, onBlur, placeholder, error, hint }: {
-  label: string;
+/**
+ * The note editor without a field around it: the formatting toolbar and the
+ * editable area. `NotesField` puts a label and a box around it; a sticky note
+ * uses it bare.
+ */
+export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, describedBy, invalid, placeholder, strike, autoFocus, className, id }: {
   /** The note as stored (see utils/richText). */
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** Names the toolbar, and the editor when there is no visible label. */
+  label: string;
+  labelledBy?: string;
+  describedBy?: string;
+  invalid?: boolean;
   placeholder?: string;
-  error?: string;
-  hint?: string;
+  /** Offer strikethrough as well. */
+  strike?: boolean;
+  /** Put the caret at the end of the note on mount. */
+  autoFocus?: boolean;
+  className?: string;
+  /** The editable area's id, so a label outside can focus it. */
+  id?: string;
 }) {
-  const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   /** The note the editor holds now, so a value we sent up is not drawn again. */
   const held = useRef<string | null>(null);
   /** Where the caret was, to put it back when a toolbar button took focus. */
   const caret = useRef<Range | null>(null);
   const [active, setActive] = useState<Active>(NONE);
-  const describedBy = error || hint ? `${id}-help` : undefined;
+  const tools = strike ? TOOLS : TOOLS.filter((t) => t.cmd !== 'strikeThrough');
 
   const markEmpty = (el: HTMLElement, md: string) => {
     el.dataset.empty = String(!md && !el.querySelector('li'));
@@ -143,6 +164,17 @@ export function NotesField({ label, value, onChangeText, onBlur, placeholder, er
     fill(el, value);
     markEmpty(el, value);
   }, [value]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!autoFocus || !el) return;
+    el.focus();
+    const sel = document.getSelection();
+    if (sel) {
+      sel.selectAllChildren(el);
+      sel.collapseToEnd();
+    }
+  }, [autoFocus]);
 
   useEffect(() => {
     const onSelection = () => {
@@ -194,7 +226,7 @@ export function NotesField({ label, value, onChangeText, onBlur, placeholder, er
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // Notes keep bold, italic and lists only: no underline.
+    // Notes keep bold, italic, strikethrough and lists only: no underline.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'u') e.preventDefault();
   };
 
@@ -206,53 +238,83 @@ export function NotesField({ label, value, onChangeText, onBlur, placeholder, er
   };
 
   return (
+    <>
+      <div className="notes-toolbar" role="group" aria-label={`Formatting for ${label.toLowerCase()}`}>
+        {tools.map((t) => (
+          <Fragment key={t.cmd}>
+            {t.cmd === 'insertUnorderedList' ? <span className="notes-sep" aria-hidden="true" /> : null}
+            <button
+              type="button"
+              className="notes-tool"
+              aria-label={t.label}
+              aria-pressed={active[t.cmd]}
+              aria-keyshortcuts={t.keys ? `Control+${t.keys} Meta+${t.keys}` : undefined}
+              title={t.keys ? `${t.label} (Ctrl+${t.keys})` : t.label}
+              // Keep focus, and the selection, in the editor.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => run(t.cmd)}
+            >
+              <Icon name={t.icon} size={18} strokeWidth={2.2} />
+            </button>
+          </Fragment>
+        ))}
+      </div>
+      <div
+        ref={ref}
+        id={id}
+        className={`notes-editor rich${className ? ` ${className}` : ''}`}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-labelledby={labelledBy}
+        aria-label={labelledBy ? undefined : label}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
+        aria-placeholder={placeholder}
+        data-placeholder={placeholder}
+        spellCheck
+        autoCapitalize="sentences"
+        tabIndex={0}
+        onInput={onInput}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        onDrop={(e) => e.preventDefault()}
+        onBlur={onBlur}
+      />
+    </>
+  );
+}
+
+export function NotesField({ label, value, onChangeText, onBlur, placeholder, error, hint }: {
+  label: string;
+  /** The note as stored (see utils/richText). */
+  value: string;
+  onChangeText: (value: string) => void;
+  onBlur?: () => void;
+  placeholder?: string;
+  error?: string;
+  hint?: string;
+}) {
+  const id = useId();
+  const describedBy = error || hint ? `${id}-help` : undefined;
+  return (
     <div className="field">
       {/* A label can't name a contenteditable, so this one focuses it by hand. */}
-      <span id={`${id}-label`} className="t t-label" style={{ color: 'var(--text)', fontWeight: 560 }} onClick={() => ref.current?.focus()}>
+      <span id={`${id}-label`} className="t t-label" style={{ color: 'var(--text)', fontWeight: 560 }} onClick={() => document.getElementById(id)?.focus()}>
         {label}
       </span>
       <div className={`input-box notes-box${error ? ' has-error' : ''}`}>
-        <div className="notes-toolbar" role="group" aria-label={`Formatting for ${label.toLowerCase()}`}>
-          {TOOLS.map((t, i) => (
-            <Fragment key={t.cmd}>
-              {i === 2 ? <span className="notes-sep" aria-hidden="true" /> : null}
-              <button
-                type="button"
-                className="notes-tool"
-                aria-label={t.label}
-                aria-pressed={active[t.cmd]}
-                aria-keyshortcuts={t.keys ? `Control+${t.keys} Meta+${t.keys}` : undefined}
-                title={t.keys ? `${t.label} (Ctrl+${t.keys})` : t.label}
-                // Keep focus, and the selection, in the editor.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => run(t.cmd)}
-              >
-                <Icon name={t.icon} size={18} strokeWidth={2.2} />
-              </button>
-            </Fragment>
-          ))}
-        </div>
-        <div
-          ref={ref}
+        <RichEditor
           id={id}
-          className="notes-editor rich"
-          contentEditable
-          suppressContentEditableWarning
-          role="textbox"
-          aria-multiline="true"
-          aria-labelledby={`${id}-label`}
-          aria-describedby={describedBy}
-          aria-invalid={!!error || undefined}
-          aria-placeholder={placeholder}
-          data-placeholder={placeholder}
-          spellCheck
-          autoCapitalize="sentences"
-          tabIndex={0}
-          onInput={onInput}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          onDrop={(e) => e.preventDefault()}
+          value={value}
+          onChangeText={onChangeText}
           onBlur={onBlur}
+          label={label}
+          labelledBy={`${id}-label`}
+          describedBy={describedBy}
+          invalid={!!error}
+          placeholder={placeholder}
         />
       </div>
       {error ? (
@@ -272,6 +334,7 @@ function spansOf(spans: readonly Span[]): ReactNode {
   if (!spans.some((s) => s.text)) return <br />;
   return spans.map((s, i) => {
     let node: ReactNode = s.text;
+    if (s.strike) node = <s>{node}</s>;
     if (s.italic) node = <em>{node}</em>;
     if (s.bold) node = <strong>{node}</strong>;
     return <Fragment key={i}>{node}</Fragment>;

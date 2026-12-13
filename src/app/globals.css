@@ -49,6 +49,20 @@
   --chart-7: #6a4ce2;
   --chart-8: #ec4647;
 
+  /* Sticky note paper, for note backgrounds only; -edge for the tile border and swatch ring. */
+  --note-yellow: #fff6c2;
+  --note-yellow-edge: #e8d36a;
+  --note-green: #dcf3dc;
+  --note-green-edge: #8fcf94;
+  --note-pink: #fbe1f1;
+  --note-pink-edge: #e59ac8;
+  --note-purple: #e9e1fb;
+  --note-purple-edge: #b3a1ec;
+  --note-blue: #dbeafd;
+  --note-blue-edge: #8fb6ef;
+  --note-grey: #e6eaf0;
+  --note-grey-edge: #aab4c3;
+
   --font: var(--font-anek), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --space-xs: 4px;
@@ -121,6 +135,19 @@
   --chart-6: #0aac23;
   --chart-7: #9887ef;
   --chart-8: #eb6263;
+
+  --note-yellow: #3a3414;
+  --note-yellow-edge: #8a7a2a;
+  --note-green: #17321f;
+  --note-green-edge: #3f8a52;
+  --note-pink: #3b1a32;
+  --note-pink-edge: #9a4a82;
+  --note-purple: #2a2148;
+  --note-purple-edge: #6f5bb8;
+  --note-blue: #162b4a;
+  --note-blue-edge: #4a78bf;
+  --note-grey: #232b3a;
+  --note-grey-edge: #5d6a80;
   color-scheme: dark;
 }
 
@@ -789,7 +816,7 @@ h2,
 }
 
 /* ---------- Notes ----------
- * Bold, italic and lists. The editor and the read view share `.rich`, so a
+ * Bold, italic, strikethrough and lists. The editor and the read view share `.rich`, so a
  * note looks the same while it is written and when it is read. */
 .rich {
   font-size: 1rem;
@@ -802,6 +829,9 @@ h2,
 .rich b,
 .rich strong {
   font-weight: 650;
+}
+.rich s {
+  text-decoration: line-through;
 }
 .rich ul,
 .rich ol {
