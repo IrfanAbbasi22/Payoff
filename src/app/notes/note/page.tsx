@@ -103,7 +103,7 @@ function NoteEditor({ startId }: { startId: string | null }) {
           onChange={(e) => note.setTitle(e.target.value)}
           onKeyDown={onTitleKey}
         />
-        <RichEditor id={editorId} value={draft.body} onChangeText={note.setBody} label="Note" strike placeholder="Take a note…" />
+        <RichEditor id={editorId} value={draft.body} onChangeText={note.setBody} label="Note" strike links placeholder="Take a note…" />
       </div>
     </Page>
   );

@@ -1,7 +1,22 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type CompositionEvent,
+  type FocusEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 
 import { findLinks, shortUrl } from '@/utils/links';
 import { noteBlocks, parseNotes, readNotesDom, serializeNotes, type Span } from '@/utils/richText';
+import { linkAround, linkify } from './editorLinks';
 import { Icon, type IconName } from './icons';
 import { Text } from './primitives';
 
@@ -126,7 +141,7 @@ function autoList(root: HTMLElement): boolean {
  * editable area. `NotesField` puts a label and a box around it; a sticky note
  * uses it bare.
  */
-export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, describedBy, invalid, placeholder, strike, autoFocus, className, id }: {
+export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, describedBy, invalid, placeholder, strike, links, autoFocus, className, id }: {
   /** The note as stored (see utils/richText). */
   value: string;
   onChangeText: (value: string) => void;
@@ -139,6 +154,8 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
   placeholder?: string;
   /** Offer strikethrough as well. */
   strike?: boolean;
+  /** Turn web addresses into links as they are typed, with an Open link button. */
+  links?: boolean;
   /** Put the caret at the end of the note on mount. */
   autoFocus?: boolean;
   className?: string;
@@ -152,6 +169,12 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
   const caret = useRef<Range | null>(null);
   const [active, setActive] = useState<Active>(NONE);
   const tools = strike ? TOOLS : TOOLS.filter((t) => t.cmd !== 'strikeThrough');
+  /** The link holding the caret, for the Open link button. */
+  const [link, setLink] = useState<{ el: HTMLAnchorElement; href: string; text: string } | null>(null);
+  const [linkPos, setLinkPos] = useState<{ top: number; left: number } | null>(null);
+  const bubble = useRef<HTMLAnchorElement>(null);
+  /** Set while a paste is being inserted, so its addresses become links at once. */
+  const pasting = useRef(false);
 
   const markEmpty = (el: HTMLElement, md: string) => {
     el.dataset.empty = String(!md && !el.querySelector('li'));
@@ -163,8 +186,26 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
     if (!el || value === held.current) return;
     held.current = value;
     fill(el, value);
+    if (links) linkify(el, { keepCaretRun: false });
     markEmpty(el, value);
-  }, [value]);
+  }, [value, links]);
+
+  // Keep the Open link button under its link while the page scrolls or resizes.
+  useEffect(() => {
+    if (!link) return;
+    const place = () => {
+      const r = link.el.getBoundingClientRect();
+      setLinkPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 256)) });
+    };
+    const frame = requestAnimationFrame(place);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [link]);
 
   // A frame later, so it lands after the page moves focus to its title on navigation.
   useEffect(() => {
@@ -190,10 +231,15 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
       caret.current = sel.getRangeAt(0).cloneRange();
       const next = readActive();
       setActive((prev) => (sameActive(prev, next) ? prev : next));
+      if (!links) return;
+      const a = sel.isCollapsed ? linkAround(sel.focusNode, el) : null;
+      const href = a?.getAttribute('href') ?? '';
+      const text = a?.textContent ?? '';
+      setLink((prev) => (!a ? null : prev && prev.el === a && prev.href === href && prev.text === text ? prev : { el: a, href, text }));
     };
     document.addEventListener('selectionchange', onSelection);
     return () => document.removeEventListener('selectionchange', onSelection);
-  }, []);
+  }, [links]);
 
   const sync = () => {
     const el = ref.current;
@@ -228,7 +274,33 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
   const onInput = (e: FormEvent<HTMLDivElement>) => {
     const ev = e.nativeEvent as InputEvent;
     if (ev.inputType === 'insertText' && ev.data === ' ') autoList(e.currentTarget);
+    // A typed address waits until it's finished; a pasted one is a link at once. Nothing
+    // moves while a phone keyboard is composing a word: that would break the word.
+    if (links && !ev.isComposing) linkify(e.currentTarget, { keepCaretRun: !pasting.current });
     sync();
+  };
+
+  const onCompositionEnd = (e: CompositionEvent<HTMLDivElement>) => {
+    if (!links) return;
+    linkify(e.currentTarget, { keepCaretRun: true });
+    sync();
+  };
+
+  // Ctrl/Cmd+click opens a link straight away; a plain click places the caret, as in any text.
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (!links || !(e.ctrlKey || e.metaKey)) return;
+    const a = linkAround(e.target as Node, e.currentTarget);
+    if (!a) return;
+    e.preventDefault();
+    window.open(a.getAttribute('href') ?? '', '_blank', 'noopener,noreferrer');
+  };
+
+  const onEditorBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (links) {
+      linkify(e.currentTarget, { keepCaretRun: false });
+      if (e.relatedTarget !== bubble.current) setLink(null);
+    }
+    onBlur?.();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -240,7 +312,13 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
   const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault();
     const text = e.clipboardData.getData('text/plain');
-    if (text) document.execCommand('insertText', false, text);
+    if (!text) return;
+    pasting.current = true;
+    try {
+      document.execCommand('insertText', false, text);
+    } finally {
+      pasting.current = false;
+    }
   };
 
   return (
@@ -283,11 +361,31 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
         autoCapitalize="sentences"
         tabIndex={0}
         onInput={onInput}
+        onCompositionEnd={onCompositionEnd}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         onDrop={(e) => e.preventDefault()}
-        onBlur={onBlur}
+        onClick={onClick}
+        onBlur={onEditorBlur}
       />
+      {links && link && linkPos ? (
+        <a
+          ref={bubble}
+          className="link-bubble"
+          style={{ top: linkPos.top, left: linkPos.left }}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          // Keep the caret, and the editor's focus, where they are.
+          onMouseDown={(e) => e.preventDefault()}
+          onBlur={(e) => {
+            if (e.relatedTarget !== ref.current) setLink(null);
+          }}
+        >
+          <Icon name="open" size={16} strokeWidth={2.2} />
+          {`Open ${shortUrl(link.text)}`}
+        </a>
+      ) : null}
     </>
   );
 }
