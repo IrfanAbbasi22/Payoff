@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { to } from '@/config/routes';
 import { mutate, useAppStore } from '@/hooks/useAppStore';
@@ -158,21 +158,24 @@ export function useNoteDraft(startId: string | null) {
   }, [runner]);
 
   // Save when the app goes to the background, and save (or drop a blank note) when the page goes.
+  // Effect events, so this runs once per mount: its cleanup is a "leaving" save, which
+  // must never run on a re-render.
+  const saveNow = useEffectEvent((leaving: boolean) => void save(leaving));
   useEffect(() => {
     mountedRef.current = true;
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') void save(false);
+      if (document.visibilityState === 'hidden') saveNow(false);
     };
-    const onPageHide = () => void save(true);
+    const onPageHide = () => saveNow(true);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       mountedRef.current = false;
-      void save(true);
+      saveNow(true);
     };
-  }, [save]);
+  }, []);
 
   // Deleted on another device: the note is gone from the store after it had been saved.
   const exists = useAppStore((s) => (id ? s.notes.some((n) => n.id === id) : true));

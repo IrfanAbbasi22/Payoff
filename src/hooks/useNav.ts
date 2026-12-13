@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { to } from '@/config/routes';
 
@@ -55,5 +55,6 @@ export function useNav() {
     },
     [router],
   );
-  return { push: router.push, replace, back };
+  // The same object while the router is the same, so it is safe in effect and callback deps.
+  return useMemo(() => ({ push: router.push, replace, back }), [router, replace, back]);
 }
