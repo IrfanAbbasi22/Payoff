@@ -322,6 +322,22 @@ CREATE TABLE credit_cards (
 );
 `,
   },
+  {
+    version: 8,
+    name: 'sticky_notes',
+    sql: `
+-- Sticky notes: short notes in colour, in the notes Markdown subset. A blank note is never stored.
+CREATE TABLE sticky_notes (
+  id         TEXT PRIMARY KEY,
+  body       TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 20000),
+  color      TEXT NOT NULL DEFAULT 'yellow'
+             CHECK (color IN ('yellow', 'green', 'pink', 'purple', 'blue', 'grey')),
+  pinned     INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */
