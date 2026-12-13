@@ -1,8 +1,8 @@
-# Sticky notes: optional titles and links Implementation Plan
+# Sticky notes: optional titles Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give sticky notes an optional plain-text title (note page, tiles, search), and make web addresses in notes work as links.
+**Goal:** Give sticky notes an optional plain-text title. It appears on the note page, the tiles and in search.
 
 **Architecture:**
 - A v9 migration rebuilds `sticky_notes` with a `title` column and a "title or text" check, keeping existing notes.
@@ -11,10 +11,7 @@
 
 **Tech Stack:** Next.js static export, React 19, zustand, zod 4, sql.js (node:sqlite in tests), Vitest, plain CSS.
 
-**Spec:**
-- `docs/superpowers/specs/2026-12-13-sticky-note-titles-design.md` (Tasks 1–3)
-- `docs/superpowers/specs/2026-12-13-sticky-note-links-design.md` (Tasks 4–5)
-- Both amend `docs/superpowers/specs/2026-12-13-sticky-notes-design.md`.
+**Spec:** `docs/superpowers/specs/2026-12-13-sticky-note-titles-design.md`, which amends `docs/superpowers/specs/2026-12-13-sticky-notes-design.md`.
 
 ## Global Constraints
 
@@ -25,8 +22,7 @@
   - "Write something first", on the `body` field, when the title and text are both blank
 - A note is blank only when the title is blank **and** the text has no words.
 - The schema version becomes **9**. v8 rows keep their text and get `title = ''`.
-- Links: only `http`, `https` and `www.` addresses. They open in a new tab with `rel="noopener noreferrer"` and are coloured `--primary`. Nothing about links is stored.
-- Run `npm run check` at the end of every task, and `npm run build` too in Tasks 3 and 5.
+- Run `npm run check` at the end of every task, and `npm run build` too in Task 3.
 
 ## Review Focus
 
@@ -35,8 +31,6 @@
 3. **Pressing Enter in the title:** it moves to the text and never creates a line break or submits anything. Task 3 checks this in the browser.
 4. **A title typed with leading or trailing spaces:** it is stored trimmed. The open note keeps what was typed, and its next save doesn't flap. Task 1 pins trimming, and Task 2 pins that `saveAction` compares drafts, not stored values.
 5. **Search by a word that is only in the title:** it finds the note. Task 2 pins `matchesSearch`.
-6. **Typing an address, then carrying on typing after it:** the caret never jumps, and the saved text is exactly what was typed. Task 5 checks this in the browser.
-7. **An address followed by a full stop, comma or closing bracket:** the punctuation is not part of the link. Task 4 pins `findLinks`.
 
 ---
 
@@ -213,115 +207,7 @@ Also re-run the first plan's 30 checks, adapted so that new notes type into the 
 
 ---
 
-### Task 4: Finding links, and links in read views
-
-**Files:**
-- Create: `src/utils/links.ts`
-- Modify: `src/components/ui/notes.tsx` (`NotesText` links), `src/features/notes/components/NoteTile.tsx` (`links="look"`), `src/app/globals.css` (`.note-link`)
-- Test: `tests/unit/links.test.ts`, `tests/unit/note-colors.test.ts`
-
-**Interfaces:**
-- Produces:
-  - `findLinks(text: string): { start: number; end: number; href: string }[]`
-  - `shortUrl(text: string): string`
-  - `NotesText({ value, links = 'open' }: { value: string; links?: 'open' | 'look' })`
-
-- [ ] **Step 1: Write the failing tests**
-
-```ts
-const texts = (s: string) => findLinks(s).map((l) => s.slice(l.start, l.end));
-expect(findLinks('https://customer.savein.money/')).toEqual([{ start: 0, end: 30, href: 'https://customer.savein.money/' }]);
-expect(findLinks('see www.hdfc.com.')).toEqual([{ start: 4, end: 16, href: 'https://www.hdfc.com' }]);
-expect(texts('(https://x.com/a_(b))')).toEqual(['https://x.com/a_(b)']);
-expect(texts('Pay at https://a.in, or https://b.in!')).toEqual(['https://a.in', 'https://b.in']);
-expect(texts('HTTPS://X.COM/Path')).toEqual(['HTTPS://X.COM/Path']);
-for (const none of ['https://', 'www.', 'javascript:alert(1)', 'ftp://x.com', 'Rs.500 file.pdf', 'https://nodot']) expect(findLinks(none), none).toEqual([]);
-expect(texts('http://localhost:3000/notes')).toEqual(['http://localhost:3000/notes']);
-expect(shortUrl('https://customer.savein.money/')).toBe('customer.savein.money');
-expect(shortUrl('https://netbanking.hdfcbank.com/netbanking/login?x=1')).toBe('netbanking.hdfcbank.com/netbanki…');
-```
-
-In `note-colors.test.ts`, add `it('keep links readable on every note in ${theme} mode')`. The token comes from `colourVar('.note-link', 'color')` and must reach ≥ 4.5 on every `--note-*` tint.
-
-- [ ] **Step 2: Run the tests and check they fail**
-
-Run: `npx vitest run tests/unit/links.test.ts tests/unit/note-colors.test.ts`
-Expected: FAIL. The module is missing, and there's no `.note-link` rule.
-
-- [ ] **Step 3: Implement**
-
-- **`links.ts`:**
-  - Regex `/(?:https?:\/\/|www\.)[^\s<>"'\`]+/gi`.
-  - Trim trailing `.,;:!?'"` and any unbalanced `)`, `]` or `}` in a loop.
-  - Validate with `new URL(href)`: `http:` or `https:`, and a hostname with a dot or `localhost`.
-- **`NotesText`:**
-  - Split each span's text by `findLinks`.
-  - `'open'` renders `<a className="note-link" href target="_blank" rel="noopener noreferrer">`.
-  - `'look'` renders `<span className="note-link">{shortUrl(text)}</span>`.
-  - Bold, italic and strike still wrap the pieces.
-- **`NoteTile`:** passes `links="look"`.
-- **CSS:** `.note-link, .rich a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }`.
-
-- [ ] **Step 4: Run the tests and check they pass**
-
-Run: the same command, then `npm run check`
-Expected: PASS.
-
-- [ ] **Step 5: Commit** — `Notes: web addresses become links in read views`
-
----
-
-### Task 5: Links while editing a sticky note
-
-**Files:**
-- Create: `src/components/ui/editorLinks.ts` (DOM helpers)
-- Modify: `src/components/ui/notes.tsx` (`RichEditor links`, the Open link button), `src/components/ui/icons.tsx` (`open`), `src/app/notes/note/page.tsx` (passes `links`), `src/app/globals.css` (`.link-bubble`)
-
-**Interfaces:**
-- Consumes: `findLinks` and `shortUrl` (Task 4).
-- Produces:
-  - `linkify(root: HTMLElement, opts: { keepCaretRun: boolean }): void`. It unwraps stale anchors, normalizes, then wraps addresses.
-  - `RichEditor` gains a `links?: boolean` prop.
-
-- [ ] **Step 1: Write the failing browser checks**
-
-Extend the CDP script with:
-1. On a new note, type `Pay at https://customer.savein.money/`. Then:
-   - With no space yet, the editor has no `a` element (the address is still being typed).
-   - After typing a space and `today`, there's an `a[href="https://customer.savein.money/"]` and the caret is after `today` (the next typed character lands at the end).
-   - The saved body is exactly `Pay at https://customer.savein.money/ today`.
-2. Click inside the link (place the caret within it). A `.link-bubble[href="https://customer.savein.money/"]` shows, with text containing `customer.savein.money`. Moving the caret out of the link hides it.
-3. Reopen the note: the link is drawn.
-4. The tile shows `.note-link` with `customer.savein.money`, and a click on it opens the note.
-5. A dues item with an address in its notes shows an `a.note-link` with `target="_blank"`.
-
-Run them against the Task 4 build. Expected: FAIL on 1, 2 and 3.
-
-- [ ] **Step 2: Implement**
-
-- **`editorLinks.ts`:**
-  - Wrap each match with `splitText` and `replaceWith`/`append` into `<a href>`.
-  - Skip a match that the caret's text node is inside or at the end of when `keepCaretRun`.
-  - Re-derive each anchor's `href` from its text.
-  - Save the caret before unwrapping anchors, and restore it with `selection.collapse(node, offset)` afterwards. `splitText` and `normalize` keep live ranges.
-- **`RichEditor`, when `links` is set:**
-  - `fill` wraps links.
-  - `onInput` runs `linkify(root, { keepCaretRun: true })` after the existing handling. `onBlur` runs it with `false`, before calling `onBlur`.
-  - Ctrl/Cmd+click on an anchor calls `window.open(href, '_blank', 'noopener,noreferrer')`.
-  - The existing `selectionchange` listener also tracks the anchor holding the caret, as `{ href, text, rect }`. When there is one, render a `position: fixed` `<a className="link-bubble" target="_blank" rel="noopener noreferrer">` with the `open` icon and `Open {shortUrl(text)}` just below the rectangle. Recompute it on scroll and resize, and use `onMouseDown={(e) => e.preventDefault()}`.
-  - Hide the button on blur unless focus moves to the button itself.
-- **The note page** passes `links` to `RichEditor`.
-- **CSS `.link-bubble`:** a surface pill with a border and shadow, `--primary` text, caption size, and a z-index above the sheet.
-
-- [ ] **Step 3: Check it passes**
-
-Run: `npm run check`, `npm run build`, then the full CDP script: the Task 3 checks plus these 5. Expected: all PASS. Look at a screenshot of the Open link button in light and dark.
-
-- [ ] **Step 4: Commit** — `Sticky notes: links while editing, with an Open link button`
-
----
-
-### Task 6: Final verification
+### Task 4: Final verification
 
 - [ ] **Step 1:** `npm run check` and `npm run build`. Both PASS.
-- [ ] **Step 2:** Update `docs/feature-requests.md`: row 7 notes "with optional titles and links" and links all three design docs. Commit.
+- [ ] **Step 2:** Update `docs/feature-requests.md`: row 7 notes "with optional titles" and links both design docs. Commit.
