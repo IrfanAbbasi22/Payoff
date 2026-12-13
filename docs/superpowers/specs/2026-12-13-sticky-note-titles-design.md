@@ -32,7 +32,7 @@ The user asked for a title on notes. Our reading, not corrected: it's so a note 
 
 - Everything in the sticky notes design still holds.
 - Sync and backups carry the new column automatically.
-- Older backups restore with empty titles.
+- Older backups and v8 sync files load with empty titles.
 
 ## Approaches
 
@@ -41,12 +41,12 @@ The user asked for a title on notes. Our reading, not corrected: it's so a note 
 
 ## Design
 
-### Data: amend migration v8 rather than add v9
+### Data: migration v9 rebuilds `sticky_notes`
 
-The `sticky_notes` table exists only on the unmerged `sticky-notes` branch and has never shipped, so v8 is changed in place:
+v8 has shipped: `origin/main` has it, and Pages deploys `main`. So notes may already exist on the user's devices. SQLite can't change a CHECK constraint in place, so v9 rebuilds the table and keeps every note, each with an empty title:
 
 ```sql
-CREATE TABLE sticky_notes (
+CREATE TABLE sticky_notes_v9 (
   id         TEXT PRIMARY KEY,
   title      TEXT NOT NULL DEFAULT '' CHECK (length(title) <= 100),
   body       TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 20000),
@@ -56,7 +56,14 @@ CREATE TABLE sticky_notes (
   updated_at TEXT NOT NULL,
   CHECK (length(trim(title)) > 0 OR length(body) > 0)
 );
+INSERT INTO sticky_notes_v9 (id, title, body, color, pinned, created_at, updated_at)
+  SELECT id, '', body, color, pinned, created_at, updated_at FROM sticky_notes;
+DROP TABLE sticky_notes;
+ALTER TABLE sticky_notes_v9 RENAME TO sticky_notes;
 ```
+
+- **Older data:** sync and restore insert only the columns the database knows, so rows from a v8 device's sync file or a v8 backup arrive with `title = ''`.
+- **Mixed versions:** a v9 device writes a v9 sync file, and a v8 device then asks to be updated before it syncs again. This is the existing schema-version rule.
 
 ### Types, validation and service
 
@@ -105,7 +112,7 @@ CREATE TABLE sticky_notes (
 
 ## Calls made (not discussed)
 
-- **v8 is amended in place, not followed by a v9.** If the branch was already opened in a browser, that copy's site data must be cleared.
+- **A v9 migration rebuilds the table.** This replaces the first idea of amending v8, which was ruled out once the merge to `main` was found.
 - **The title is plain text, capped at 100 characters, and trimmed when saved.**
 - **The cursor starts in the title on a new note.**
 - **The page header stays "Note".**
