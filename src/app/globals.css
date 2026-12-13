@@ -1007,10 +1007,12 @@ h2,
   max-height: none;
   padding: var(--space-lg);
 }
+/* --textFaint drops below 4.5:1 on some note colours; --textMuted holds on all of them. */
 .note-sheet .notes-editor[data-empty='true']::before {
   top: var(--space-lg);
   left: var(--space-lg);
   right: var(--space-lg);
+  color: var(--textMuted);
 }
 .note-swatches {
   display: flex;
@@ -1031,16 +1033,17 @@ h2,
   color: var(--text);
   position: relative;
 }
+/* The ring is what finds the control on any sheet colour, so it holds 3:1 on all of them. */
 .note-swatch::before {
   content: '';
   position: absolute;
   inset: 7px;
-  border: 2px solid var(--paper-edge);
+  border: 1.5px solid var(--textMuted);
   border-radius: 50%;
   background: var(--paper);
 }
 .note-swatch[aria-pressed='true']::before {
-  border-color: var(--text);
+  border: 2px solid var(--text);
 }
 .note-swatch svg {
   position: relative;
