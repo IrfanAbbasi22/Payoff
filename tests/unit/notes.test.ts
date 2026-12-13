@@ -1,4 +1,4 @@
-import { DASHBOARD_PINNED, NOTE_COLOR_LABELS, SAVE_DELAY_MS, editedOn, isBlankNote, matchesSearch, saveAction, serialRunner } from '@/features/notes/utils/notes';
+import { DASHBOARD_PINNED, NOTE_COLOR_LABELS, SAVE_DELAY_MS, editedOn, isBlankDraft, isBlankNote, matchesSearch, saveAction, serialRunner } from '@/features/notes/utils/notes';
 import { NOTE_COLORS, type NoteDraft, type StickyNote } from '@/types/notes';
 
 const d = (body: string, over: Partial<NoteDraft> = {}): NoteDraft => ({ title: '', body, color: 'yellow', pinned: false, ...over });
@@ -34,6 +34,23 @@ describe('saveAction', () => {
     expect(saveAction('n1', d('Milk and eggs'), d('Milk'), true)).toBe('update');
     expect(saveAction('n1', d(''), d('Milk'), false)).toBe('none'); // emptied while open: kept for now
     expect(saveAction('n1', d(''), d('Milk'), true)).toBe('delete');
+  });
+});
+
+describe('titles', () => {
+  it('count as words: a title alone is a note, and a title change saves', () => {
+    expect(saveAction(null, d('', { title: 'HDFC card' }), null, false)).toBe('create');
+    expect(saveAction('n1', d('', { title: 'HDFC card' }), d('Due 15th', { title: 'HDFC card' }), false)).toBe('update');
+    expect(saveAction('n1', d('Milk', { title: 'Shop' }), d('Milk'), false)).toBe('update');
+    expect(saveAction('n1', d('', { title: ' ' }), d('Milk'), true)).toBe('delete');
+    expect(saveAction('n1', d('', { title: ' ' }), d('Milk'), false)).toBe('none');
+    expect(isBlankDraft({ title: ' ', body: '- ' })).toBe(true);
+    expect(isBlankDraft({ title: 'x', body: '' })).toBe(false);
+  });
+
+  it('are searched', () => {
+    expect(matchesSearch({ ...stored('Due 15th'), title: 'HDFC card' }, 'hdfc')).toBe(true);
+    expect(matchesSearch({ ...stored('Due 15th'), title: 'HDFC card' }, 'icici')).toBe(false);
   });
 });
 
