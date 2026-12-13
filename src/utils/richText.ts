@@ -6,8 +6,8 @@
  *
  * Every line break is kept. Anything else is literal text. A backslash escapes
  * a mark (`\*`, `\_`, `\~`, `\\`) or a list start at the head of a line (`\- `).
- * A lone `~` is plain text and is written as it is; only a tilde that would
- * touch another one is escaped.
+ * A lone `~` is plain text, and so is a run of three or more (`~~~~~~`); both
+ * are written as they are. Only tildes that would read as `~~` are escaped.
  * Notes written before rich text are plain text, which reads the same.
  */
 
@@ -72,7 +72,14 @@ function parseInline(src: string): Span[] {
       i += 2;
       continue;
     }
-    const mark: Mark | null = src.startsWith('**', i) ? '**' : src.startsWith('~~', i) ? '~~' : c === '_' ? '_' : null;
+    // Three or more tildes in a row are text (a divider, say), as in GitHub Markdown.
+    const tildes = c === '~' ? /^~+/.exec(src.slice(i))![0].length : 0;
+    if (tildes >= 3) {
+      text += '~'.repeat(tildes);
+      i += tildes;
+      continue;
+    }
+    const mark: Mark | null = src.startsWith('**', i) ? '**' : tildes === 2 ? '~~' : c === '_' ? '_' : null;
     if (!mark) {
       text += c;
       i += 1;
@@ -187,15 +194,17 @@ export function serializeNotes(lines: readonly NoteLine[]): string {
 }
 
 /**
- * Escape what would read as a mark. A tilde is escaped only when it touches
- * another one (in the text, or a `~~` mark beside it), so "about ~₹500" stays as typed.
+ * Escape what would read as a mark. Tildes are escaped only where they would read
+ * as `~~`: a pair, or any run that meets a `~~` mark beside it. So "about ~₹500"
+ * and a `~~~~~~` divider stay as typed.
  */
 function escapeText(s: string, before = '', after = ''): string {
-  return s.replace(/[\\*_~]/g, (c, i: number) => {
-    if (c !== '~') return `\\${c}`;
-    const prev = i > 0 ? s[i - 1] : before;
-    const next = i < s.length - 1 ? s[i + 1] : after;
-    return prev === '~' || next === '~' ? '\\~' : '~';
+  return s.replace(/[\\*_]/g, '\\$&').replace(/~+/g, (run: string, i: number, all: string) => {
+    // A run that meets a `~~` mark (or an escaped tilde) beside it would merge with it.
+    const touches = (i === 0 && before === '~') || (i + run.length === all.length && after === '~');
+    if (run.length >= 3 && !touches) return run;
+    if (run.length === 1 && !touches) return run;
+    return '\\~'.repeat(run.length);
   });
 }
 

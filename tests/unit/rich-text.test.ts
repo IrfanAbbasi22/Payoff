@@ -174,8 +174,16 @@ describe('strikethrough', () => {
   });
 
   it('round-trips tildes next to struck text', () => {
-    for (const spans of [[plain('a~'), struck('b')], [struck('x'), plain('~y')], [plain('~~ literal ~~')], [struck('a~b')]]) {
+    for (const spans of [[plain('a~'), struck('b')], [struck('x'), plain('~y')], [plain('~~ literal ~~')], [struck('a~b')], [plain('~~~'), struck('x')], [struck('x'), plain('~~~~')], [struck('~~~')]]) {
       expect(reread(serializeNotes([p(...spans)]))).toEqual([p(...spans)]);
+    }
+  });
+
+  it('keeps runs of three or more tildes as text, and writes them back as they were', () => {
+    for (const md of ['~~~~~~', '~~~~', '~~~ heading ~~~', 'a ~~~b~~~ c', 'Owed:\n~~~~~~~~\n- Imran']) {
+      expect(parseNotes(md).flatMap((l) => l.spans).every((s) => !s.strike), md).toBe(true);
+      expect(notesToPlainText(md), md).toBe(md);
+      expect(serializeNotes(parseNotes(md)), md).toBe(md);
     }
   });
 
