@@ -976,6 +976,75 @@ h2,
   justify-content: space-between;
   gap: var(--space-sm);
 }
+/* An open note: one sheet of its paper filling the screen below the header. */
+.note-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--header-h) - var(--safe-top) - var(--space-xxxl) * 2);
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  overflow: hidden;
+}
+.note-sheet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+.note-sheet .notes-toolbar {
+  border-top: 1px solid var(--paper-edge);
+  border-bottom-color: var(--paper-edge);
+}
+.note-sheet .notes-tool:hover {
+  background: color-mix(in srgb, var(--paper-edge) 40%, transparent);
+}
+.note-sheet .notes-editor {
+  flex: 1;
+  min-height: 12rem;
+  max-height: none;
+  padding: var(--space-lg);
+}
+.note-sheet .notes-editor[data-empty='true']::before {
+  top: var(--space-lg);
+  left: var(--space-lg);
+  right: var(--space-lg);
+}
+.note-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+/* A 44px target around a 30px dot of the colour. */
+.note-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  position: relative;
+}
+.note-swatch::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 2px solid var(--paper-edge);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.note-swatch[aria-pressed='true']::before {
+  border-color: var(--text);
+}
+.note-swatch svg {
+  position: relative;
+}
 
 /* ---------- Display ---------- */
 .badge {

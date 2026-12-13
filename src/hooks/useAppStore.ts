@@ -45,6 +45,8 @@ interface AppState {
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Re-read only the sticky notes: a note saves as it is typed, and needs no loan replay. */
+  refreshNotes: () => Promise<void>;
   /** Re-read settings and data, e.g. after restoring a backup. */
   reload: () => Promise<void>;
   setSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => Promise<void>;
@@ -105,6 +107,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ loans, portfolio, asOf, cashbooks, savings, dues, cards, notes });
   },
 
+  refreshNotes: async () => {
+    const ctx = get().ctx;
+    if (!ctx) return;
+    set({ notes: await listNotes(ctx) });
+  },
+
   reload: async () => {
     const ctx = get().ctx;
     if (!ctx) return;
@@ -144,12 +152,15 @@ export function notifyLocalChange(): void {
   for (const l of changeListeners) l();
 }
 
-/** Run a write through a service, then reload derived state. */
-export async function mutate<T>(fn: (ctx: ServiceContext) => Promise<T>): Promise<T> {
-  const { ctx, refresh } = useAppStore.getState();
+/**
+ * Run a write through a service, then reload derived state. `only: 'notes'`
+ * reloads just the sticky notes, for writes that touch nothing else.
+ */
+export async function mutate<T>(fn: (ctx: ServiceContext) => Promise<T>, opts: { only?: 'notes' } = {}): Promise<T> {
+  const { ctx, refresh, refreshNotes } = useAppStore.getState();
   if (!ctx) throw new Error('Database not ready');
   const result = await fn(ctx);
-  await refresh();
+  await (opts.only === 'notes' ? refreshNotes() : refresh());
   notifyLocalChange();
   return result;
 }

@@ -165,15 +165,20 @@ export function RichEditor({ value, onChangeText, onBlur, label, labelledBy, des
     markEmpty(el, value);
   }, [value]);
 
+  // A frame later, so it lands after the page moves focus to its title on navigation.
   useEffect(() => {
-    const el = ref.current;
-    if (!autoFocus || !el) return;
-    el.focus();
-    const sel = document.getSelection();
-    if (sel) {
-      sel.selectAllChildren(el);
-      sel.collapseToEnd();
-    }
+    if (!autoFocus) return;
+    const frame = requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.focus();
+      const sel = document.getSelection();
+      if (sel) {
+        sel.selectAllChildren(el);
+        sel.collapseToEnd();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [autoFocus]);
 
   useEffect(() => {
