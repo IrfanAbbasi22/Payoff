@@ -5,7 +5,7 @@ import type { NoteColor, NoteDraft } from '@/types/notes';
 import { ServiceError, type ServiceContext } from '@/lib/serviceContext';
 import { migrate } from '@/lib/db/migrations';
 import { createBackup, parseBackup, restoreBackup } from '@/features/settings/services/backupService';
-import { applySyncData, readLocalSyncData } from '@/features/sync/services/syncService';
+import { applySyncData, readLocalSyncData, syncNow, type SyncDocument } from '@/features/sync/services/syncService';
 import { mergeSyncData } from '@/features/sync/utils/merge';
 
 const opened: (SqlDb & { close(): void })[] = [];
@@ -134,6 +134,31 @@ describe('notes service', () => {
     expect(await listNotes(ctx)).toEqual([
       { id: 'old', title: '', body: 'Milk', color: 'pink', pinned: true, createdAt: '2026-12-10T05:00:00.000Z', updatedAt: '2026-12-11T06:00:00.000Z' },
     ]);
+  });
+
+  test('a sync file from before titles settles after one round', async () => {
+    const ctx = await open('v9');
+    const id = await createNote(ctx, note({ body: 'Milk', color: 'pink', pinned: true }));
+    const mine = (await readLocalSyncData(ctx.db)).tables.sticky_notes[0]!;
+    // The same note as a v8 device wrote it to Drive: no title column.
+    const { title: _dropped, ...v8Row } = mine;
+    const v8 = await readLocalSyncData(ctx.db);
+    v8.tables.sticky_notes = [v8Row];
+    let doc: SyncDocument | null = { app: 'payoff', kind: 'sync', format: 1, schemaVersion: 8, updatedAt: clock.toISOString(), data: v8 };
+    const drive = {
+      download: async () => (doc ? (JSON.parse(JSON.stringify(doc)) as SyncDocument) : null),
+      upload: async (d: SyncDocument) => {
+        doc = JSON.parse(JSON.stringify(d)) as SyncDocument;
+      },
+    };
+    const rounds = [];
+    for (let i = 0; i < 3; i++) rounds.push(await syncNow(ctx, drive));
+    expect(rounds.map((r) => [r.pulled, r.pushed])).toEqual([
+      [false, true],
+      [false, false],
+      [false, false],
+    ]);
+    expect(doc!.data.tables.sticky_notes[0]).toMatchObject({ id, title: '' });
   });
 
   test('sync round trip', async () => {
