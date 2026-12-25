@@ -9,6 +9,7 @@ import { CashbookCard } from '@/features/cashbook/components/CashbookCard';
 import { SavingsCard } from '@/features/savings/components/SavingsCard';
 import { DuesCard } from '@/features/dues/components/DuesCard';
 import { CardsCard } from '@/features/cards/components/CardsCard';
+import { TargetsCard } from '@/features/targets/components/TargetsCard';
 import { PinnedNotes } from '@/features/notes/components/PinnedNotes';
 import { formatINR, formatMonth, pluralize } from '@/utils/format';
 import { to } from '@/config/routes';
@@ -50,6 +51,7 @@ export default function Dashboard() {
   const dues = useAppStore((s) => s.dues);
   const cards = useAppStore((s) => s.cards);
   const notes = useAppStore((s) => s.notes);
+  const targets = useAppStore((s) => s.targets);
   const hasOpenDues = dues.summary.toMe.items.length + dues.summary.byMe.items.length > 0;
 
   const active = useMemo(() => loans.filter((l) => l.loan.status === 'active'), [loans]);
@@ -75,6 +77,7 @@ export default function Dashboard() {
         {savings.entries.length > 0 ? <SavingsCard savings={savings} /> : null}
         {hasOpenDues ? <DuesCard dues={dues} /> : null}
         {cards.cards.length > 0 ? <CardsCard cards={cards} /> : null}
+        {targets.totals.activeCount > 0 ? <TargetsCard targets={targets} /> : null}
         <PinnedNotes notes={notes} />
         <EmptyState
           icon="logo"
@@ -128,6 +131,11 @@ export default function Dashboard() {
             {`left to pay on ${pluralize(p.activeLoans, 'loan')}.`}
             {p.debtFreeDate ? ` Debt-free by ${formatMonth(p.debtFreeDate)}, ${pluralize(totals.emisLeft, 'EMI')} to go.` : ''}
           </Text>
+          {targets.totals.activeCount > 0 ? (
+            <Link href={to.targets} className="t t-label" style={{ color: 'var(--onHeroMuted)' }}>
+              {`Savings targets: ${formatINR(targets.totals.saved)} saved`}
+            </Link>
+          ) : null}
         </Stack>
         {active.length > 0 ? (
           <div className="hero-rows">

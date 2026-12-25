@@ -129,7 +129,7 @@ describe('notes service', () => {
       'INSERT INTO sticky_notes (id, body, color, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
       ['old', 'Milk', 'pink', 1, '2026-12-10T05:00:00.000Z', '2026-12-11T06:00:00.000Z'],
     );
-    expect(await migrate(db)).toBe(9);
+    expect(await migrate(db)).toBe(10);
     const ctx: ServiceContext = { db, now: () => clock, newId: () => 'unused' };
     expect(await listNotes(ctx)).toEqual([
       { id: 'old', title: '', body: 'Milk', color: 'pink', pinned: true, createdAt: '2026-12-10T05:00:00.000Z', updatedAt: '2026-12-11T06:00:00.000Z' },

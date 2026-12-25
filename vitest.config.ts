@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    // .tsx tests render components; they opt into a DOM with a `// @vitest-environment happy-dom` comment.
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
   },
 });

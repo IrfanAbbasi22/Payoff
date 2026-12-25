@@ -53,6 +53,12 @@ export const to = {
   cards: '/cards/',
   newCard: '/cards/new/',
   editCard: (id: string) => withQuery('/cards/edit/', { id }),
+  targets: '/targets/',
+  /** A new savings target, optionally filled in from a preset. */
+  newTarget: (p?: { preset?: string }) => withQuery('/targets/new/', p),
+  target: (id: string) => withQuery('/targets/item/', { id }),
+  editTarget: (id: string) => withQuery('/targets/edit/', { id }),
+  newPayout: (p: { targetId: string }) => withQuery('/targets/payout/new/', p),
   notes: '/notes/',
   /** A sticky note; with no id, a new one (created once it has words). */
   note: (id?: string) => withQuery('/notes/note/', { id }),

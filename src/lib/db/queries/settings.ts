@@ -28,6 +28,8 @@ export interface AppSettings {
   /** ISO timestamp of the last backup the user exported. */
   lastBackupAt: string | null;
   sync: SyncSettings;
+  /** The most the user can save in a month (paise), for the savings target preview's warning; null when not set. */
+  targetMonthlyCap: number | null;
 }
 
 export const DEFAULT_SYNC: SyncSettings = { enabled: false, account: null, lastSyncedAt: null };
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reminders: DEFAULT_REMINDERS,
   lastBackupAt: null,
   sync: DEFAULT_SYNC,
+  targetMonthlyCap: null,
 };
 
 export const settingsRepo = {
