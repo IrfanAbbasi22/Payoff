@@ -33,6 +33,33 @@ Looking after your data (backups, sync, iPhone, privacy): [docs/handbook.md](doc
 - **Status** is never inferred as paid from a due date. Paid needs recorded payments covering the EMI; partial payments cover interest first.
 - **Dates** are calendar dates (`YYYY-MM-DD`). EMI day 29–31 clamps to month end; broken-period interest uses actual/365 or 366 per day.
 
+## Savings targets
+
+A target is a plan of deposits ("₹50, then ₹50 more every week for 52 weeks") and a record of what was actually paid. Design: [docs/superpowers/specs/2026-12-25-savings-targets-design.md](docs/superpowers/specs/2026-12-25-savings-targets-design.md).
+
+**Data model** (migration v10; every table syncs and is backed up):
+
+| Table | Holds |
+| --- | --- |
+| `savings_targets` | The plan: `kind`, `frequency`, `start_date`, `period_count`, `start_paise`, `step_paise` (negative for step down), `goal_paise` (goal first only), plus the missed rule, the "kept in" label, an optional link to a "You owe" entry or a loan, colour, icon, notes and `archived_on`. |
+| `target_deposits` | One row per period acted on: paid (`amount_paise` at least the planned amount), part paid, `missed` or `skipped`, keeping `planned_paise` as it was when recorded. Its id is `<target id>#<seq>`, so two devices recording the same period merge into one row. Extra deposits have `seq` NULL, a UUID and an optional `source`. |
+| `target_pauses` | `paused_on` and `resumed_on` (NULL while paused). |
+| `target_payouts` | Money sent to the linked debt, with the id of the due payment or EMI payment it created. |
+
+Paused, completed and active are worked out, never stored.
+
+**How a schedule is made.** The schedule is never stored. `src/lib/engine/targets` (pure TypeScript) works it out from the plan and the rows above:
+
+1. The target type's strategy turns the plan into one amount per period (`planAmounts`). Goal first takes the remainder on the last deposit, so the total is exact.
+2. Period dates: weekly adds 7 days; monthly keeps the start day and clamps to the month's end (a 31st start gives 28/29 Feb and 30 Apr).
+3. Pauses move every period dated on or after the pause by its length in days, up to today while still paused.
+4. `buildSchedule` walks the periods in order. A recorded period keeps its stored planned amount. A missed period's amount goes to the next later period (carry), is shared to the paisa among all later periods (spread), or is dropped (skip). A later period recorded before the miss takes no part; one recorded after already holds its share. A skipped period is always dropped.
+5. `summarizeTarget` adds up saved (period deposits and extras), the plan to date, "behind by", the streak, the projected date and what a linked debt still needs (`clearsBy`).
+
+A period past its date with nothing recorded shows as overdue, never as missed. The user marks it missed or skipped.
+
+**Adding a target type.** Add the kind to `TargetKind` (`src/types/targets.ts`) and to the `kind` CHECK in a new migration. Then add an entry to `TARGET_STRATEGIES` (`src/lib/engine/targets/plan.ts`): a label, a line on how it works, an example, which way the step may go, and `amounts(plan) => number[]`. The type picker, validation, preview and schedule pick it up from there. Add unit tests for its amounts in `tests/unit/engine/targets.test.ts`.
+
 ## Project layout
 
 ```
@@ -56,6 +83,7 @@ src/
     reports/             utils/ (CSV and PDF builders)
     settings/            services/ (settings, backup and restore)
     sync/                components/ hooks/ services/ utils/ (Drive sync and merge)
+    targets/             components/ hooks/ services/ schemas/ utils/ (savings targets)
   components/
     ui/                  design system: theme tokens, icons, buttons, fields, cards, dialog
     layout/              app frame: App (boot), Shell (sidebar, tab bar), Page (header), Boot

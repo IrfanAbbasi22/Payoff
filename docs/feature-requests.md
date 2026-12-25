@@ -11,6 +11,7 @@ Requested on 7 December 2026. Each feature has the request as it was described, 
 | 5 | Loan calculation errors | **Fixed** with the "Already running" loan option (design: `superpowers/specs/2026-12-07-running-loan-design.md`) |
 | 6 | Credit cards: limit, outstanding and available | **Built** (design: `superpowers/specs/2026-12-08-credit-cards-design.md`) |
 | 7 | Sticky notes, like Microsoft Sticky Notes, with optional titles | **Built** (designs: `superpowers/specs/2026-12-13-sticky-notes-design.md`, `superpowers/specs/2026-12-13-sticky-note-titles-design.md`) |
+| 8 | Savings targets: step-up, flat, goal-first and step-down deposit plans | **Built** (design: `superpowers/specs/2026-12-25-savings-targets-design.md`) |
 
 ## 1. Money kept in different places
 
