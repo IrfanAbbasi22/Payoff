@@ -31,10 +31,16 @@ export const SYNC_TABLES = [
   'due_date_changes',
   'credit_cards',
   'sticky_notes',
+  'savings_targets',
+  'target_deposits',
+  'target_pauses',
+  'target_payouts',
 ] as const;
 
 /** Tables whose rows belong to a loan (loan_id), dropped with it. */
 const LOAN_CHILD_TABLES = ['emi_payments', 'prepayments', 'balance_adjustments', 'terms_changes', 'loan_activities'] as const;
+/** Tables whose rows belong to a savings target (target_id), dropped with it. */
+const TARGET_CHILD_TABLES = ['target_deposits', 'target_pauses', 'target_payouts'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export interface Tombstone {
@@ -115,6 +121,8 @@ export function mergeSyncData(a: SyncData, b: SyncData): SyncData {
   const dueIds = new Set(out.tables.dues.map((r) => str(r.id)));
   out.tables.due_payments = out.tables.due_payments.filter((r) => dueIds.has(str(r.due_id)));
   out.tables.due_date_changes = out.tables.due_date_changes.filter((r) => dueIds.has(str(r.due_id)));
+  const targetIds = new Set(out.tables.savings_targets.map((r) => str(r.id)));
+  for (const table of TARGET_CHILD_TABLES) out.tables[table] = out.tables[table].filter((r) => targetIds.has(str(r.target_id)));
 
   // Two devices can record the same transaction reference. Keep the first one recorded; the other becomes deleted.
   const seen = new Map<string, Row>();

@@ -22,6 +22,10 @@ export const BACKUP_TABLES = [
   'due_date_changes',
   'credit_cards',
   'sticky_notes',
+  'savings_targets',
+  'target_deposits',
+  'target_pauses',
+  'target_payouts',
   'app_settings',
 ] as const;
 

@@ -361,6 +361,81 @@ DROP TABLE sticky_notes;
 ALTER TABLE sticky_notes_v9 RENAME TO sticky_notes;
 `,
   },
+  {
+    version: 10,
+    name: 'savings_targets',
+    sql: `
+-- Savings targets: the plan is stored, the schedule is worked out (src/lib/engine/targets).
+-- The link to a "You owe" entry or a loan has no foreign key: it may arrive by sync before or after that record.
+CREATE TABLE savings_targets (
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+  kind           TEXT NOT NULL CHECK (kind IN ('step_up','flat','goal','step_down')),
+  frequency      TEXT NOT NULL CHECK (frequency IN ('weekly','monthly')),
+  start_date     TEXT NOT NULL,
+  period_count   INTEGER NOT NULL CHECK (period_count BETWEEN 1 AND 520),
+  start_paise    INTEGER NOT NULL CHECK (start_paise > 0),
+  step_paise     INTEGER NOT NULL DEFAULT 0,
+  goal_paise     INTEGER CHECK (goal_paise > 0),
+  missed_rule    TEXT NOT NULL DEFAULT 'carry' CHECK (missed_rule IN ('carry','spread','skip')),
+  account_label  TEXT,
+  alloc_due_id   TEXT,
+  alloc_loan_id  TEXT,
+  color          TEXT NOT NULL DEFAULT 'blue',
+  icon           TEXT NOT NULL DEFAULT 'flag',
+  notes          TEXT,
+  archived_on    TEXT,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  CHECK (alloc_due_id IS NULL OR alloc_loan_id IS NULL),
+  CHECK ((kind = 'goal') = (goal_paise IS NOT NULL))
+);
+
+-- One row per period acted on (id '<target id>#<seq>'), plus extra deposits (seq NULL).
+CREATE TABLE target_deposits (
+  id            TEXT PRIMARY KEY,
+  target_id     TEXT NOT NULL REFERENCES savings_targets(id) ON DELETE CASCADE,
+  seq           INTEGER CHECK (seq >= 1),
+  kind          TEXT NOT NULL CHECK (kind IN ('period','extra','missed','skipped')),
+  planned_paise INTEGER CHECK (planned_paise >= 0),
+  amount_paise  INTEGER NOT NULL CHECK (amount_paise >= 0),
+  paid_on       TEXT NOT NULL,
+  source        TEXT,
+  note          TEXT,
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL,
+  CHECK ((kind = 'extra') = (seq IS NULL)),
+  CHECK (kind <> 'extra' OR amount_paise > 0)
+);
+CREATE INDEX idx_target_deposits ON target_deposits(target_id, seq);
+
+CREATE TABLE target_pauses (
+  id         TEXT PRIMARY KEY,
+  target_id  TEXT NOT NULL REFERENCES savings_targets(id) ON DELETE CASCADE,
+  paused_on  TEXT NOT NULL,
+  resumed_on TEXT CHECK (resumed_on IS NULL OR resumed_on >= paused_on),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_target_pauses ON target_pauses(target_id, paused_on);
+
+-- Money sent to the linked debt; payment_id is the due payment or EMI payment it created.
+CREATE TABLE target_payouts (
+  id           TEXT PRIMARY KEY,
+  target_id    TEXT NOT NULL REFERENCES savings_targets(id) ON DELETE CASCADE,
+  paid_on      TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  due_id       TEXT,
+  loan_id      TEXT,
+  payment_id   TEXT NOT NULL,
+  note         TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  CHECK ((due_id IS NULL) <> (loan_id IS NULL))
+);
+CREATE INDEX idx_target_payouts ON target_payouts(target_id, paid_on);
+`,
+  },
 ];
 
 /** Hard delete that other devices learn about through sync. */
