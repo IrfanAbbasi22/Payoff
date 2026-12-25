@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 
 import { DepositDots } from '@/features/targets/components/DepositDots';
+import { ScheduleTable } from '@/features/targets/components/ScheduleTable';
 import { useOptimisticTarget } from '@/features/targets/hooks/useOptimisticTarget';
 import type { ISODate } from '@/types/domain';
 import type { Target, TargetDeposit } from '@/types/targets';
@@ -91,5 +92,38 @@ describe('mark paid', () => {
     await act(async () => fail());
     expect(dots()).toBe('0 of 52 deposits paid');
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
+  });
+});
+
+/** The schedule's own Mark paid buttons, wired the way the detail page wires them. */
+function TableHarness({ save }: { save: (seq: number) => Promise<void> }) {
+  const [deposits, setDeposits] = useState<TargetDeposit[]>([]);
+  const { summary, saving, markPaid } = useOptimisticTarget({
+    target,
+    deposits,
+    pauses: [],
+    payouts: [],
+    asOf,
+    save: async (seq) => {
+      await save(seq);
+      setDeposits((list) => [...list, realDeposit(seq)]);
+    },
+    onError: () => {},
+  });
+  return <ScheduleTable periods={summary.periods} onOpen={() => {}} onPay={(seq) => void markPaid(seq)} saving={saving} />;
+}
+
+describe('mark paid from the schedule', () => {
+  it('records that row today, without opening it, and the row stops offering it', async () => {
+    const save = vi.fn(async () => {});
+    render(<TableHarness save={save} />);
+    expect(screen.getAllByRole('button', { name: /^Mark deposit \d+ paid/ })).toHaveLength(52);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark deposit 3 paid: ₹150, today' })));
+    expect(save).toHaveBeenCalledWith(3);
+    expect(screen.queryByRole('button', { name: /^Mark deposit 3 paid/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Mark deposit \d+ paid/ })).toHaveLength(51);
+    const row = screen.getByRole('button', { name: /^Deposit 3,/ }).closest('tr')!;
+    expect(row.textContent).toContain('Paid');
+    expect(row.textContent).toContain('₹150');
   });
 });

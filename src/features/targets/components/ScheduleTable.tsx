@@ -10,9 +10,17 @@ export const LONG_SCHEDULE = 100;
 /**
  * Every deposit: period, date, planned, paid, the running total saved and the
  * status. The header stays put while the table scrolls in its box. Tapping a
- * period's number opens it, to record or change what was paid.
+ * period's number opens it, to record or change what was paid. With `onPay`,
+ * each deposit not yet recorded has a Mark paid button: the planned amount, today.
  */
-export function ScheduleTable({ periods, onOpen, currentSeq }: { periods: readonly TargetPeriod[]; onOpen: (seq: number) => void; currentSeq?: number }) {
+export function ScheduleTable({ periods, onOpen, currentSeq, onPay, saving }: {
+  periods: readonly TargetPeriod[];
+  onOpen: (seq: number) => void;
+  currentSeq?: number;
+  onPay?: (seq: number) => void;
+  /** Deposits whose Mark paid is still saving. */
+  saving?: ReadonlySet<number>;
+}) {
   return (
     <div className={`schedule-box${periods.length > LONG_SCHEDULE ? ' long' : ''}`} tabIndex={0} role="region" aria-label="Deposit schedule">
       <table className="table">
@@ -44,8 +52,21 @@ export function ScheduleTable({ periods, onOpen, currentSeq }: { periods: readon
               <td>{formatINR(p.planned)}</td>
               <td>{p.actual > 0 ? formatINR(p.actual) : '–'}</td>
               <td>{formatINR(p.actualRunning)}</td>
-              <td className="left" style={p.status === 'missed' || p.pastDue ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>
-                {periodStatusLabel(p)}
+              <td className="left">
+                <span className="status-cell">
+                  <span style={p.status === 'missed' || p.pastDue ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>{periodStatusLabel(p)}</span>
+                  {onPay && p.status === 'pending' ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm pay-cell"
+                      disabled={saving?.has(p.seq)}
+                      onClick={() => onPay(p.seq)}
+                      aria-label={`Mark deposit ${p.seq} paid: ${formatINR(p.planned)}, today`}
+                    >
+                      Mark paid
+                    </button>
+                  ) : null}
+                </span>
               </td>
             </tr>
           ))}

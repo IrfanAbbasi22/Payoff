@@ -211,7 +211,13 @@ function TargetDetail({ target, deposits, pauses, payouts, asOf }: {
 
       <SectionHeader title="Schedule" />
       <Card padded={false}>
-        <ScheduleTable periods={s.periods} currentSeq={s.next?.seq} onOpen={(seq) => (archived ? undefined : setOpen(seq))} />
+        <ScheduleTable
+          periods={s.periods}
+          currentSeq={s.next?.seq}
+          onOpen={(seq) => (archived ? undefined : setOpen(seq))}
+          onPay={archived ? undefined : (seq) => void payNow(seq)}
+          saving={saving}
+        />
       </Card>
 
       <SectionHeader title="Planned and saved" />
