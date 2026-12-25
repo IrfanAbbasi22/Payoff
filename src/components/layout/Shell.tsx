@@ -8,6 +8,7 @@ import { to } from '@/config/routes';
 import { useNavTracker } from '@/hooks/useNav';
 import { Button, Icon, LogoMark, Text } from '@/components/ui';
 import { DialogHost } from '@/components/ui/dialog';
+import { ToastHost } from '@/components/ui/toast';
 import { applyUpdate, useUpdateStore } from '@/lib/pwa/serviceWorker';
 import { SIDEBAR, TABS, strip, tabFor } from './nav';
 
@@ -79,6 +80,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
       ) : null}
       <DialogHost />
+      <ToastHost />
     </div>
   );
 }

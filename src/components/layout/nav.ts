@@ -32,6 +32,7 @@ export const SETTINGS: MoreItem = { href: to.settings, label: 'Settings', icon: 
 export const RECORDS: MoreItem[] = [
   { href: to.cashbook, label: 'Cash book', icon: 'receipt', about: 'Income and expenses for a business, cycle by cycle' },
   { href: to.savings, label: 'Savings', icon: 'wallet', about: 'Money kept in places, for you or someone else' },
+  { href: to.targets, label: 'Savings targets', icon: 'flag', about: 'Deposit plans that step up, tracked deposit by deposit' },
   { href: to.dues, label: 'Dues', icon: 'swap-vertical', about: 'Money others owe you, and money you owe' },
   { href: to.cards, label: 'Credit cards', icon: 'card', about: 'Limits and what you owe on each card' },
   { href: to.notes, label: 'Sticky notes', icon: 'note', about: 'Quick notes in colour, pinned to your Dashboard' },

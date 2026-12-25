@@ -15,6 +15,8 @@ import type { DuesState } from '@/types/dues';
 import { listCards } from '@/features/cards/services/cardsService';
 import type { CardsState } from '@/types/cards';
 import { listNotes } from '@/features/notes/services/notesService';
+import { listTargets } from '@/features/targets/services/targetsService';
+import type { TargetsState, TargetSummary } from '@/types/targets';
 import type { StickyNote } from '@/types/notes';
 import { loadSettings, saveSetting } from '@/features/settings/services/settingsService';
 import { today, type ServiceContext } from '@/lib/serviceContext';
@@ -42,6 +44,8 @@ interface AppState {
   cards: CardsState;
   /** Sticky notes, pinned first, then the latest edited. */
   notes: StickyNote[];
+  /** Savings targets, each with its schedule worked out as of today. */
+  targets: TargetsState;
   settings: AppSettings;
   init: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -71,6 +75,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   cards: { cards: [], summary: { limit: 0, outstanding: 0, available: 0, overLimit: 0, items: [] } },
   notes: [],
+  targets: { targets: [], deposits: [], pauses: [], payouts: [], items: [], totals: { saved: 0, total: 0, behind: 0, progress: 0, activeCount: 0 } },
   settings: DEFAULT_SETTINGS,
 
   init: async () => {
@@ -104,7 +109,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const dues = await listDues(ctx);
     const cards = await listCards(ctx);
     const notes = await listNotes(ctx);
-    set({ loans, portfolio, asOf, cashbooks, savings, dues, cards, notes });
+    const targets = await listTargets(ctx);
+    set({ loans, portfolio, asOf, cashbooks, savings, dues, cards, notes, targets });
   },
 
   refreshNotes: async () => {
@@ -167,6 +173,10 @@ export async function mutate<T>(fn: (ctx: ServiceContext) => Promise<T>, opts: {
 
 export function useLoanState(id: string | undefined): LoanState | undefined {
   return useAppStore((s) => s.loans.find((l) => l.loan.id === id));
+}
+
+export function useTarget(id: string | undefined): TargetSummary | undefined {
+  return useAppStore((s) => s.targets.items.find((t) => t.target.id === id));
 }
 
 export function useCashbook(businessId: string | undefined): CashbookState | undefined {
