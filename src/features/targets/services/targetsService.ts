@@ -1,4 +1,9 @@
+import { duesRepo } from '@/lib/db/queries/dues';
 import { depositsRepo, pausesRepo, payoutsRepo, targetsRepo } from '@/lib/db/queries/targets';
+import { recordPayment as recordDuePayment } from '@/features/dues/services/duesService';
+import { getLoanState } from '@/features/loans/services/loanService';
+import { recordPayment as recordEmiPayment } from '@/features/payments/services/paymentService';
+import { formatINR } from '@/utils/format';
 import type { SqlDb } from '@/lib/db/sql';
 import { summarizeTarget, summarizeTargets } from '@/lib/engine/targets';
 import { ServiceError, timestamp, today, validationError, type ServiceContext } from '@/lib/serviceContext';
@@ -7,9 +12,11 @@ import type { DepositKind, Target, TargetDeposit, TargetsState, TargetSummary } 
 import {
   depositInputSchema,
   extraInputSchema,
+  payoutInputSchema,
   targetInputSchema,
   type DepositInput,
   type ExtraInput,
+  type PayoutInput,
   type TargetInput,
 } from '../schemas/targetSchemas';
 
@@ -205,6 +212,60 @@ export async function deleteTarget(ctx: ServiceContext, id: string): Promise<voi
   await ctx.db.transaction(async (tx) => {
     await targetOrThrow(tx, id);
     await targetsRepo.remove(tx, id, timestamp(ctx));
+  });
+}
+
+/**
+ * Send money from a target to the debt it saves for, in one transaction: the
+ * payment on the debt (a "You owe" payment, or an EMI payment on the oldest
+ * unpaid EMI of a loan) and the payout record commit together or not at all.
+ * The debt's own rules apply (no more than is left or due).
+ */
+export async function recordPayout(ctx: ServiceContext, targetId: string, input: PayoutInput): Promise<string> {
+  const v = parse(payoutInputSchema, input);
+  if (v.paidOn > today(ctx)) throw new ServiceError('FUTURE_DATE', 'The date cannot be in the future', { paidOn: 'Cannot be in the future' });
+  return ctx.db.transaction(async (tx) => {
+    const inTx: ServiceContext = { ...ctx, db: tx };
+    const target = await openTargetOrThrow(tx, targetId);
+    if (!target.allocDueId && !target.allocLoanId) throw new ServiceError('NOT_LINKED', 'Link this target to a debt first (Edit, then Save for).');
+    const s = await loadSummary(ctx, tx, target);
+    if (v.amount > s.available) {
+      throw new ServiceError('NOT_ENOUGH', s.available > 0 ? `Only ${formatINR(s.available)} is saved and not yet sent` : 'Nothing is saved yet', {
+        amount: `Up to ${formatINR(Math.max(0, s.available))}`,
+      });
+    }
+    const note = v.note ?? `From ${target.name}`;
+    let paymentId: string;
+    if (target.allocDueId) {
+      const due = await duesRepo.get(tx, target.allocDueId);
+      if (!due) throw new ServiceError('NOT_FOUND', 'The linked entry was deleted. Edit the target to link another.');
+      if (due.direction !== 'by_me') throw new ServiceError('VALIDATION', 'Only money you owe can be paid from a target');
+      paymentId = await recordDuePayment(inTx, { dueId: due.id, paidOn: v.paidOn, amount: v.amount, note });
+    } else {
+      const state = await getLoanState(inTx, target.allocLoanId!);
+      const row = state.snapshot.schedule.find((r) => r.status !== 'paid');
+      if (!row) throw new ServiceError('OVERPAYMENT', 'Every EMI on this loan is already paid');
+      paymentId = await recordEmiPayment(
+        inTx,
+        { loanId: state.loan.id, installmentSeq: row.seq, paidOn: v.paidOn, amount: v.amount, charges: 0, mode: 'bank_transfer', reference: null, notes: note },
+        { allowPossibleDuplicate: true },
+      );
+    }
+    const now = timestamp(ctx);
+    const id = ctx.newId();
+    await payoutsRepo.insert(tx, {
+      id,
+      targetId,
+      paidOn: v.paidOn as ISODate,
+      amount: v.amount,
+      dueId: target.allocDueId,
+      loanId: target.allocDueId ? null : target.allocLoanId,
+      paymentId,
+      note: v.note,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
   });
 }
 
