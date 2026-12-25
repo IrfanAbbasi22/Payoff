@@ -1,15 +1,14 @@
 'use client';
 
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import type { ISODate } from '@/types/domain';
 import type { TargetPeriod, TargetSummary } from '@/types/targets';
 import { formatDate, formatINR, formatINRCompact } from '@/utils/format';
 import { LegendItem, Row, Stack, Text, useColors } from '@/components/ui';
 
-const W = 640;
-const H = 220;
-const PAD = { top: 12, right: 72, bottom: 24, left: 48 };
+const H = 200;
+const PAD = { top: 12, right: 60, bottom: 24, left: 44 };
 
 interface Point {
   seq: number;
@@ -49,6 +48,16 @@ export function ProgressChart({ s, asOf }: { s: TargetSummary; asOf: ISODate }) 
   const c = useColors();
   const points = chartPoints(s, asOf);
   const [active, setActive] = useState<number | null>(null);
+  // Drawn at the width it is shown at, so the 11px labels stay 11px on a phone and on a desktop.
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(360);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => setW(Math.max(260, Math.round(entry!.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   if (points.length < 2) return null;
 
   const max = niceMax(Math.max(...points.map((p) => Math.max(p.planned, p.saved ?? 0))));
@@ -89,7 +98,7 @@ export function ProgressChart({ s, asOf }: { s: TargetSummary; asOf: ISODate }) 
         <LegendItem color={saved} label="Saved" />
         <LegendItem color={planned} label="Planned, dashed" />
       </Row>
-      <div style={{ position: 'relative' }}>
+      <div ref={box} style={{ position: 'relative' }}>
         <svg
           className="target-chart"
           viewBox={`0 0 ${W} ${H}`}
