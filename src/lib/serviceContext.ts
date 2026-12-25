@@ -34,7 +34,9 @@ export type ServiceErrorCode =
   | 'CYCLE_NOT_EMPTY'
   | 'NOT_ENOUGH'
   | 'PLACE_IN_USE'
-  | 'DUE_SETTLED';
+  | 'DUE_SETTLED'
+  | 'TARGET_ARCHIVED'
+  | 'NOT_LINKED';
 
 export class ServiceError extends Error {
   constructor(
