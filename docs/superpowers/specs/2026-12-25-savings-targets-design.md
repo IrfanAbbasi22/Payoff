@@ -45,7 +45,7 @@ Paused, completed and active are derived; only archiving is stored.
 - Period dates: weekly adds 7 days; monthly keeps the start day and clamps to the month's last day (`addMonthsClamped`).
 - Amounts: `start + step × (i − 1)`. A goal-first target's last period takes the remainder, so the total is exact.
 - Goal-first flat: the total over the periods rounded up to the rupee; the last period is adjusted. Goal-first step-up: from a chosen first amount, the step that reaches the total, rounded down to the rupee; the last period is adjusted.
-- Missed, in sequence order: **carry** adds the period's planned amount to the next period not yet recorded; **spread** shares it among all later periods not yet recorded (to the paisa, the remainder on the last); **skip** drops it. A **skipped** period is always dropped.
+- Missed, in sequence order: **carry** adds the period's planned amount to the next later period; **spread** shares it among all later periods (to the paisa, the remainder on the last); **skip** drops it. A later period recorded before the miss takes no part (its stored amount predates it); one recorded after already holds its share. A **skipped** period is always dropped.
 - A pause moves every period whose date is on or after the pause by its length in days (to today while still paused).
 - On track: deposits so far against the planned amount of periods due by today. Streak: consecutive fully paid periods, back from the latest one due.
 - Projected completion: the date at which deposits so far plus the remaining planned periods reach the target.

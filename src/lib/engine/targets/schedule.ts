@@ -50,9 +50,10 @@ export function pausedDates(dates: readonly ISODate[], pauses: readonly TargetPa
  * Every period of a target, worked out from the plan and what was recorded.
  *
  * A recorded period keeps the planned amount it had when recorded. A missed
- * period's amount, in sequence order, goes to the next period not yet
- * recorded (carry), is shared among all later periods not yet recorded
- * (spread), or is dropped (skip). A skipped period is always dropped.
+ * period's amount, in sequence order, goes to the next later period (carry),
+ * is shared among all later periods (spread), or is dropped (skip); a later
+ * period recorded before the miss takes no part. A skipped period is always
+ * dropped.
  */
 export function buildSchedule({ plan, missedRule, deposits, pauses, asOf }: ScheduleInput): TargetPeriod[] {
   const base = planAmounts(plan);
@@ -74,8 +75,13 @@ export function buildSchedule({ plan, missedRule, deposits, pauses, asOf }: Sche
     const fact = facts.get(seq);
     const planned = fact?.planned ?? base[i]! + extra[i]!;
     if (fact?.kind === 'missed' && missedRule !== 'skip' && planned > 0) {
+      // Later periods that take a share: those not recorded yet, and those recorded at or after the miss (their
+      // stored planned amount already includes the share). A period recorded before the miss can't take any.
       const open: number[] = [];
-      for (let j = i + 1; j < n; j++) if (!facts.has(j + 1)) open.push(j);
+      for (let j = i + 1; j < n; j++) {
+        const later = facts.get(j + 1);
+        if (!later || later.updatedAt >= fact.updatedAt) open.push(j);
+      }
       if (open.length > 0) {
         if (missedRule === 'carry') extra[open[0]!]! += planned;
         else split(planned, open.length).forEach((share, k) => (extra[open[k]!]! += share));

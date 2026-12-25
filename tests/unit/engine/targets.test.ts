@@ -136,10 +136,19 @@ describe('missed periods', () => {
     expect(periods.at(-1)!.plannedRunning).toBe(rs(68_900));
   });
 
-  it('carry forward skips over periods already recorded', () => {
-    const periods = schedule(weekly50, 'carry', [missed(2, rs(100)), paid(3, rs(150))]);
+  it('carry forward skips over periods recorded before the miss', () => {
+    const early = { ...paid(3, rs(150)), updatedAt: '2026-12-31T00:00:00.000Z' };
+    const periods = schedule(weekly50, 'carry', [missed(2, rs(100)), early]);
     expect(periods[2]!.planned).toBe(rs(150));
     expect(periods[3]!.planned).toBe(rs(200 + 100));
+  });
+
+  it('a period recorded after the miss keeps the carried amount, and it is not carried again', () => {
+    const later = { ...paid(3, rs(250)), updatedAt: '2027-01-02T00:00:00.000Z' };
+    const periods = schedule(weekly50, 'carry', [missed(2, rs(100)), later]);
+    expect(periods[2]!.planned).toBe(rs(250));
+    expect(periods[3]!.planned).toBe(rs(200));
+    expect(periods.at(-1)!.plannedRunning).toBe(rs(68_900));
   });
 
   it('spread shares the missed amount over the remaining periods and keeps the total', () => {
